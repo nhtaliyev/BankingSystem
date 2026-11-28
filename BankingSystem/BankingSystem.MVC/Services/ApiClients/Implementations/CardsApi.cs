@@ -16,9 +16,6 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
         public Task<CardResponse> CreateAsync(CreateCardRequest request, CancellationToken cancellationToken = default) =>
             SendAsync<CardResponse>(HttpMethod.Post, "api/cards", request, cancellationToken);
 
-        public Task UpdateAsync(int id, UpdateCardRequest request, CancellationToken cancellationToken = default) =>
-            SendAsync(HttpMethod.Put, $"api/cards/{id}", request, cancellationToken);
-
         public Task FreezeAsync(int id, CancellationToken cancellationToken = default) =>
             SendAsync(HttpMethod.Post, $"api/cards/{id}/freeze", cancellationToken: cancellationToken);
 

@@ -1,0 +1,123 @@
+﻿using BankingSystem.MVC.Mapping;
+using BankingSystem.MVC.Services.ApiClients.Interfaces;
+using BankingSystem.MVC.Services.ApiClients.Models;
+using BankingSystem.MVC.Services.Http;
+using BankingSystem.MVC.Services.Portfolio;
+using BankingSystem.MVC.ViewModels.Transactions;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace BankingSystem.MVC.Controllers
+{
+    public class TransactionsController : Controller
+    {
+        private readonly ITransactionsApi _transactionsApi;
+        private readonly IPortfolioProvider _portfolioProvider;
+
+        public TransactionsController(ITransactionsApi transactionsApi, IPortfolioProvider portfolioProvider)
+        {
+            _transactionsApi = transactionsApi;
+            _portfolioProvider = portfolioProvider;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        {
+            var transactions = await _transactionsApi.GetMineAsync(cancellationToken);
+            var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
+
+            return View(transactions.Select(t => t.ToViewModel(portfolio)).ToList());
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+        {
+            var transaction = await _transactionsApi.GetByIdAsync(id, cancellationToken);
+            var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
+
+            return View(transaction.ToViewModel(portfolio));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Create(CancellationToken cancellationToken)
+        {
+            var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
+
+            var model = new TransferViewModel();
+            PopulateOptions(model, portfolio);
+            return View(model);
+        }
+
+        [HttpPost]
+        public async Task<IActionResult> Create(TransferViewModel model, CancellationToken cancellationToken)
+        {
+            var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
+
+            var hasFrom = TransferEndpoint.TryParse(model.From, out var source) && portfolio.Owns(source);
+            var hasTo = TransferEndpoint.TryParse(model.To, out var destination) && portfolio.Owns(destination);
+
+            if (!hasFrom)
+                ModelState.AddModelError(nameof(model.From), "Choose a valid source.");
+            if (!hasTo)
+                ModelState.AddModelError(nameof(model.To), "Choose a valid destination.");
+            if (hasFrom && hasTo && source == destination)
+                ModelState.AddModelError(nameof(model.To), "Source and destination cannot be the same.");
+
+            if (!ModelState.IsValid)
+                return Redisplay(model, portfolio);
+
+            var request = new TransferRequest(
+                FromAccountId: source.Kind == EndpointKind.Account ? source.Id : null,
+                ToAccountId: destination.Kind == EndpointKind.Account ? destination.Id : null,
+                FromCardId: source.Kind == EndpointKind.Card ? source.Id : null,
+                ToCardId: destination.Kind == EndpointKind.Card ? destination.Id : null,
+                Amount: model.Amount!.Value,
+                Currency: portfolio.CurrencyOf(source)!.Value,
+                Description: string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim());
+
+            try
+            {
+                var transaction = await _transactionsApi.TransferAsync(request, cancellationToken);
+
+                TempData["SuccessMessage"] = "Transfer completed.";
+                return RedirectToAction(nameof(Details), new { id = transaction.Id });
+            }
+            catch (ApiException ex) when (ex.IsBusinessRuleViolation)
+            {
+                ModelState.AddApiErrors(ex);
+                return Redisplay(model, portfolio);
+            }
+        }
+
+        private IActionResult Redisplay(TransferViewModel model, UserPortfolio portfolio)
+        {
+            PopulateOptions(model, portfolio);
+            return View(model);
+        }
+
+        private static void PopulateOptions(TransferViewModel model, UserPortfolio portfolio)
+        {
+            var now = DateTime.UtcNow;
+
+            model.Sources = portfolio.UsableAccounts()
+                .Select(a => new SelectListItem(
+                    $"{portfolio.AccountLabel(a)} - {a.Balance:N2}",
+                    new TransferEndpoint(EndpointKind.Account, a.Id).ToValue()))
+                .Concat(portfolio.UsableCards(now)
+                    .Select(c => new SelectListItem(
+                        $"{portfolio.CardLabel(c)} - {c.Balance:N2}",
+                        new TransferEndpoint(EndpointKind.Card, c.Id).ToValue())))
+                .ToList();
+
+            model.Destinations = portfolio.UsableAccounts()
+                .Select(a => new SelectListItem(
+                    portfolio.AccountLabel(a),
+                    new TransferEndpoint(EndpointKind.Account, a.Id).ToValue()))
+                .Concat(portfolio.UsableCards(now)
+                    .Select(c => new SelectListItem(
+                        portfolio.CardLabel(c),
+                        new TransferEndpoint(EndpointKind.Card, c.Id).ToValue())))
+                .ToList();
+        }
+    }
+}

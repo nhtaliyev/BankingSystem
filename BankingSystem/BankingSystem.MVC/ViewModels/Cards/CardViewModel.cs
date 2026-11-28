@@ -19,7 +19,6 @@ public class CardViewModel
 
     public bool CanFreeze => Status == CardStatus.Active;
     public bool CanUnfreeze => Status == CardStatus.Frozen;
-    public bool CanEdit => Status is CardStatus.Active or CardStatus.Frozen;
     public bool CanReveal => Status is CardStatus.Active or CardStatus.Frozen;
     public bool CanClose => Status is not (CardStatus.Closed or CardStatus.Expired);
 }

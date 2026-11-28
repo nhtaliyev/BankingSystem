@@ -1,0 +1,178 @@
+@model BankingSystem.MVC.ViewModels.Admin.UserDetailsViewModel
+@{
+    ViewData["Title"] = Model.FullName;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Users</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.FullName</li>
+    </ol>
+</nav>
+
+@* ───────────── Profile and user-level actions ───────────── *@
+<div class="card mb-4">
+    <div class="card-body">
+        <h1 class="h4">@Model.FullName</h1>
+
+        <dl class="row mb-3">
+            <dt class="col-sm-3">Email</dt>
+            <dd class="col-sm-9">@Model.Email</dd>
+            <dt class="col-sm-3">Phone</dt>
+            <dd class="col-sm-9">@Model.PhoneNumber</dd>
+            <dt class="col-sm-3">Birthday</dt>
+            <dd class="col-sm-9">@Model.BirthdayDisplay</dd>
+            <dt class="col-sm-3">Roles</dt>
+            <dd class="col-sm-9">
+                @foreach (var role in Model.Roles)
+                {
+                    <span class="badge bg-secondary me-1">@role</span>
+                }
+            </dd>
+        </dl>
+
+        <div class="d-flex flex-wrap gap-3 align-items-center">
+            @if (Model.AssignableRoles.Count > 0)
+            {
+                <form asp-area="Admin" asp-controller="Users" asp-action="AssignRole" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                    <select name="role" class="form-select form-select-sm" required>
+                        @foreach (var role in Model.AssignableRoles)
+                        {
+                            <option value="@role">@role</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Assign role</button>
+                </form>
+            }
+
+            <form asp-area="Admin" asp-controller="Users" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('Deactivate this user? They will be locked out and signed out everywhere.');">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate user</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+@* ───────────── Accounts and cards ───────────── *@
+<h2 class="h4 mb-3">Accounts</h2>
+
+@if (Model.Accounts.Count == 0)
+{
+    <div class="alert alert-info">This user has no accounts.</div>
+}
+
+@foreach (var account in Model.Accounts)
+{
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <strong>@account.AccountNumber</strong>
+                <span class="text-muted ms-2">@account.Balance.ToString("N2") @account.Currency</span>
+            </div>
+            <partial name="_AccountStatusBadge" model="account.Status" />
+        </div>
+
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2 align-items-start mb-3">
+                @if (account.CanBlock)
+                {
+                    <form asp-area="Admin" asp-controller="Accounts" asp-action="Block" asp-route-id="@account.Id" method="post"
+                          onsubmit="return confirm('Block this account?');">
+                        <input type="hidden" name="userId" value="@Model.Id" />
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Block account</button>
+                    </form>
+                }
+                @if (account.CanUnblock)
+                {
+                    <form asp-area="Admin" asp-controller="Accounts" asp-action="Unblock" asp-route-id="@account.Id" method="post">
+                        <input type="hidden" name="userId" value="@Model.Id" />
+                        <button type="submit" class="btn btn-outline-primary btn-sm">Unblock account</button>
+                    </form>
+                }
+                @if (account.CanDeposit)
+                {
+                    <details>
+                        <summary class="btn btn-outline-secondary btn-sm">Deposit money</summary>
+                        <form asp-area="Admin" asp-controller="Accounts" asp-action="Deposit" asp-route-id="@account.Id" method="post"
+                              class="d-flex flex-wrap gap-2 mt-2"
+                              onsubmit="return confirm('Put this amount into the customer account?');">
+                            <input type="hidden" name="userId" value="@Model.Id" />
+                            <input name="amount" type="number" step="0.01" min="0.01" max="1000000" class="form-control form-control-sm w-auto"
+                                   placeholder="Amount (@account.Currency)" required />
+                            <input name="description" maxlength="200" class="form-control form-control-sm w-auto" placeholder="Description" />
+                            <button type="submit" class="btn btn-primary btn-sm">Deposit</button>
+                        </form>
+                    </details>
+                }
+            </div>
+
+            @if (account.Cards.Count == 0)
+            {
+                <div class="text-muted">No cards on this account.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Card</th>
+                                <th>Expires</th>
+                                <th class="text-end">Balance</th>
+                                <th class="text-end">Daily limit</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var card in account.Cards)
+                            {
+                                <tr>
+                                    <td class="font-monospace">@card.MaskedNumber</td>
+                                    <td>@card.ExpiryDisplay</td>
+                                    <td class="text-end">@card.Balance.ToString("N2")</td>
+                                    <td class="text-end">@card.DailyLimit.ToString("N2")</td>
+                                    <td><partial name="_CardStatusBadge" model="card.Status" /></td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-2 align-items-start">
+                                            @if (card.CanBlock)
+                                            {
+                                                <form asp-area="Admin" asp-controller="Cards" asp-action="Block" asp-route-id="@card.Id" method="post"
+                                                      onsubmit="return confirm('Block this card?');">
+                                                    <input type="hidden" name="userId" value="@Model.Id" />
+                                                    <button type="submit" class="btn btn-outline-danger btn-sm">Block</button>
+                                                </form>
+                                            }
+                                            @if (card.CanUnblock)
+                                            {
+                                                <form asp-area="Admin" asp-controller="Cards" asp-action="Unblock" asp-route-id="@card.Id" method="post">
+                                                    <input type="hidden" name="userId" value="@Model.Id" />
+                                                    <button type="submit" class="btn btn-outline-primary btn-sm">Unblock</button>
+                                                </form>
+                                            }
+                                            @if (card.CanSetLimit)
+                                            {
+                                                <details>
+                                                    <summary class="btn btn-outline-secondary btn-sm">Set limit</summary>
+                                                    <form asp-area="Admin" asp-controller="Cards" asp-action="SetLimit" asp-route-id="@card.Id" method="post"
+                                                          class="d-flex gap-2 mt-2">
+                                                        <input type="hidden" name="userId" value="@Model.Id" />
+                                                        <input type="hidden" name="rowVersion" value="@card.RowVersion" />
+                                                        <input name="dailyLimit" type="number" step="0.01" min="0.01" max="10000"
+                                                               value="@card.DailyLimit.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                               class="form-control form-control-sm w-auto" required />
+                                                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                                    </form>
+                                                </details>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}

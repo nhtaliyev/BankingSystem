@@ -45,7 +45,9 @@ namespace BankingSystem.API.Controllers
             return Ok(cards);
         }
 
+        // Changes the card daily limit. Admin only: the limit is set by the bank, not by the cardholder.
         [HttpPut("{id:int}")]
+        [Authorize(Roles = "Admin")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         public async Task<IActionResult> Update(
             int id, [FromBody] CardEditDto dto, CancellationToken cancellationToken)

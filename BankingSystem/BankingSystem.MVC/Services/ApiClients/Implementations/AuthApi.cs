@@ -1,5 +1,5 @@
 ﻿using BankingSystem.MVC.Services.ApiClients.Interfaces;
-using BankingSystem.MVC.ViewModels;
+using BankingSystem.MVC.Services.ApiClients.Models;
 
 namespace BankingSystem.MVC.Services.ApiClients.Implementations;
 

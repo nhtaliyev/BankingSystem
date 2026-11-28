@@ -1,4 +1,4 @@
-﻿using BankingSystem.MVC.ViewModels;
+﻿using BankingSystem.MVC.Services.ApiClients.Models;
 using Microsoft.AspNetCore.Authentication;
 using System.Globalization;
 using System.Net.Http.Headers;

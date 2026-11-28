@@ -146,6 +146,69 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
+        // Admin only. The bank's way of putting money into a customer's account
+        public async Task<TransactionGetDto> DepositAsync(DepositDto dto, CancellationToken cancellationToken = default)
+        {
+            if (!_currentUser.IsAdmin)
+            {
+                _logger.LogWarning(
+                    "Access denied: user {UserId} tried to make a deposit without the Admin role",
+                    _currentUser.UserId);
+
+                throw new ForbiddenException("This action requires the Admin role.");
+            }
+
+            if (dto.Amount <= 0)
+                throw new BadRequestException("Amount must be greater than zero.");
+            if (decimal.Round(dto.Amount, MoneyDecimals) != dto.Amount)
+                throw new BadRequestException($"Amount can have at most {MoneyDecimals} decimal places.");
+
+            var account = await _accountRepository.GetByIdAsync(dto.AccountId, cancellationToken)
+                ?? throw new NotFoundException("Account was not found.");
+
+            var now = UtcNow;
+            var side = new TransferSide { Account = account };
+
+            var problem = FindProblem(side, "Account", now);
+            if (problem is not null)
+                throw problem;
+
+            side.Credit(dto.Amount, now);
+
+            var transaction = new Transaction
+            {
+                ToAccountId = account.Id,
+                Amount = dto.Amount,
+                Currency = account.Currency,
+                Type = TransactionType.Deposit,
+                Status = TransactionStatus.Completed,
+                Description = dto.Description,
+                CreatedTime = now,
+                UpdatedTime = now
+            };
+
+            await _transactionRepository.AddAsync(transaction, cancellationToken);
+
+            try
+            {
+                await _transactionRepository.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _logger.LogWarning(
+                    "Concurrency conflict while depositing {Amount} {Currency} into account {AccountId} (admin {AdminId})",
+                    dto.Amount, account.Currency, account.Id, _currentUser.UserId);
+
+                throw new ConflictException("The balance changed while processing. Please retry.");
+            }
+
+            _logger.LogInformation(
+                "Deposit {TransactionId} completed: {Amount} {Currency} into account {AccountId} by admin {AdminId}",
+                transaction.Id, transaction.Amount, transaction.Currency, account.Id, _currentUser.UserId);
+
+            return _mapper.Map<TransactionGetDto>(transaction);
+        }
+
         public async Task<TransactionGetDto> GetByIdAsync(string appUserId, int transactionId, CancellationToken cancellationToken = default)
         {
             EnsureCaller(appUserId);

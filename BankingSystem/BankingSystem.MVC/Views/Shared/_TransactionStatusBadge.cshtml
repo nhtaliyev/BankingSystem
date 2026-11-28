@@ -1,0 +1,11 @@
+﻿@using BankingSystem.MVC.Enums
+@model TransactionStatus
+@{
+    var css = Model switch
+    {
+        TransactionStatus.Completed => "bg-success",
+        TransactionStatus.Pending => "bg-warning text-dark",
+        _ => "bg-danger"
+    };
+}
+<span class="badge @css">@Model</span>

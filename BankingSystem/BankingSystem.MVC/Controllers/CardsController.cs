@@ -2,7 +2,6 @@
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.ApiClients.Models;
 using BankingSystem.MVC.Services.Http;
-using BankingSystem.MVC.ViewModels.Cards;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
@@ -24,61 +23,20 @@ public class CardsController : Controller
         return View(card.ToViewModel());
     }
 
-    [HttpGet]
-    public IActionResult Create(int accountId) => View(new CreateCardViewModel { AccountId = accountId });
-
     [HttpPost]
-    public async Task<IActionResult> Create(CreateCardViewModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create(int accountId, CancellationToken cancellationToken)
     {
-        if (!ModelState.IsValid)
-            return View(model);
-
         try
         {
-            var card = await _cardsApi.CreateAsync(
-                new CreateCardRequest(model.AccountId, model.DailyLimit!.Value), cancellationToken);
+            var card = await _cardsApi.CreateAsync(new CreateCardRequest(accountId), cancellationToken);
 
             TempData["SuccessMessage"] = "Your new card has been issued.";
             return RedirectToAction(nameof(Details), new { id = card.Id });
         }
         catch (ApiException ex) when (ex.IsBusinessRuleViolation)
         {
-            ModelState.AddApiErrors(ex);
-            return View(model);
-        }
-    }
-
-    [HttpGet]
-    public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
-    {
-        var card = await _cardsApi.GetByIdAsync(id, cancellationToken);
-
-        return View(new EditCardViewModel
-        {
-            Id = card.Id,
-            DailyLimit = card.DailyLimit,
-            RowVersion = card.RowVersion
-        });
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> Edit(EditCardViewModel model, CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid)
-            return View(model);
-
-        try
-        {
-            await _cardsApi.UpdateAsync(
-                model.Id, new UpdateCardRequest(model.DailyLimit!.Value, model.RowVersion), cancellationToken);
-
-            TempData["SuccessMessage"] = "The daily limit has been updated.";
-            return RedirectToAction(nameof(Details), new { id = model.Id });
-        }
-        catch (ApiException ex) when (ex.IsBusinessRuleViolation)
-        {
-            ModelState.AddApiErrors(ex);
-            return View(model);
+            TempData["ErrorMessage"] = ex.Message;
+            return RedirectToAction("Details", "Accounts", new { id = accountId });
         }
     }
 

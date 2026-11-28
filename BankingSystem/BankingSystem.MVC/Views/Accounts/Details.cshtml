@@ -27,7 +27,7 @@
     </div>
 </div>
 
-<div class="d-flex gap-2">
+<div class="d-flex gap-2 mb-5">
     @if (Model.CanFreeze)
     {
         <form asp-action="Freeze" asp-route-id="@Model.Id" method="post">
@@ -48,3 +48,46 @@
         </form>
     }
 </div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0">Cards</h2>
+    @if (Model.CanAddCard)
+    {
+        <form asp-controller="Cards" asp-action="Create" method="post"
+              onsubmit="return confirm('Issue a new card for this account? The bank sets its daily limit.');">
+            <input type="hidden" name="accountId" value="@Model.Id" />
+            <button type="submit" class="btn btn-primary btn-sm">Issue new card</button>
+        </form>
+    }
+</div>
+
+@if (Model.Cards.Count == 0)
+{
+    <div class="alert alert-info">This account has no cards yet.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Card</th>
+                    <th>Expires</th>
+                    <th class="text-end">Daily limit</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var card in Model.Cards)
+                {
+                    <tr>
+                        <td><a asp-controller="Cards" asp-action="Details" asp-route-id="@card.Id" class="font-monospace">@card.MaskedNumber</a></td>
+                        <td>@card.ExpiryDisplay</td>
+                        <td class="text-end">@card.DailyLimit.ToString("N2")</td>
+                        <td><partial name="_CardStatusBadge" model="card.Status" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

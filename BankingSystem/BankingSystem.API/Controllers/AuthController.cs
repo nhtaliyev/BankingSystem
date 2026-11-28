@@ -95,8 +95,6 @@ namespace BankingSystem.API.Controllers
             return NoContent();
         }
 
-        // POST, not GET: confirming changes state, and GET requests get prefetched by mail scanners and browsers.
-        // The email link opens a frontend page, and that page POSTs userId + token here.
         [HttpPost("confirm-email")]
         [AllowAnonymous]
         [ProducesResponseType(StatusCodes.Status204NoContent)]

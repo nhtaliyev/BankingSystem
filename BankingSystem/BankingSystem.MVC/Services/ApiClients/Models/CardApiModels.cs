@@ -2,9 +2,9 @@
 
 namespace BankingSystem.MVC.Services.ApiClients.Models;
 
-public record CreateCardRequest(int AccountId, decimal DailyLimit);
+public record CreateCardRequest(int AccountId);
 
-public record UpdateCardRequest(decimal DailyLimit, uint RowVersion);
+//public record UpdateCardRequest(decimal DailyLimit, uint RowVersion);
 
 public record CardResponse(
     int Id,

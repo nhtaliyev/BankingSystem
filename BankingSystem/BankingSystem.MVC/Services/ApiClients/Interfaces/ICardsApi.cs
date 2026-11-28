@@ -7,7 +7,6 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
         Task<CardResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<CardResponse>> GetByAccountAsync(int accountId, CancellationToken cancellationToken = default);
         Task<CardResponse> CreateAsync(CreateCardRequest request, CancellationToken cancellationToken = default);
-        Task UpdateAsync(int id, UpdateCardRequest request, CancellationToken cancellationToken = default);
         Task FreezeAsync(int id, CancellationToken cancellationToken = default);
         Task UnfreezeAsync(int id, CancellationToken cancellationToken = default);
         Task CloseAsync(int id, CancellationToken cancellationToken = default);

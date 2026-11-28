@@ -1,0 +1,26 @@
+﻿using BankingSystem.MVC.Enums;
+
+namespace BankingSystem.MVC.Services.ApiClients.Models
+{
+    public record TransferRequest(
+        int? FromAccountId,
+        int? ToAccountId,
+        int? FromCardId,
+        int? ToCardId,
+        decimal Amount,
+        Currency Currency,
+        string? Description);
+
+    public record TransactionResponse(
+        int Id,
+        int? FromAccountId,
+        int? ToAccountId,
+        int? FromCardId,
+        int? ToCardId,
+        decimal Amount,
+        Currency Currency,
+        TransactionType Type,
+        TransactionStatus Status,
+        string? Description,
+        DateTime CreatedAt);
+}

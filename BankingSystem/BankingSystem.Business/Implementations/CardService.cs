@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using BankingSystem.Business.DTOs.CardDTOs;
+using BankingSystem.Business.BankPolicies;
 using BankingSystem.Business.Exceptions;
 using BankingSystem.Business.ExternalServices.Interfaces;
 using BankingSystem.Business.Interfaces;
@@ -8,6 +9,7 @@ using BankingSystem.Core.Models;
 using BankingSystem.Core.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using System.Security.Cryptography;
 
 namespace BankingSystem.Business.Implementations
@@ -20,6 +22,7 @@ namespace BankingSystem.Business.Implementations
         private readonly IGenericRepository<Core.Models.Account> _accountRepository;
         private readonly ICardEncryptionService _cardEncryptionService;
         private readonly ICurrentUserService _currentUser;
+        private readonly CardLimitOptions _cardLimits;
         private readonly TimeProvider _timeProvider;
         private readonly IMapper _mapper;
         private readonly ILogger<CardService> _logger;
@@ -29,6 +32,7 @@ namespace BankingSystem.Business.Implementations
             IGenericRepository<Core.Models.Account> accountRepository,
             ICardEncryptionService cardEncryptionService,
             ICurrentUserService currentUser,
+            IOptions<CardLimitOptions> cardLimitOptions,
             TimeProvider timeProvider,
             IMapper mapper,
             ILogger<CardService> logger)
@@ -37,6 +41,7 @@ namespace BankingSystem.Business.Implementations
             _accountRepository = accountRepository;
             _cardEncryptionService = cardEncryptionService;
             _currentUser = currentUser;
+            _cardLimits = cardLimitOptions.Value;
             _timeProvider = timeProvider;
             _mapper = mapper;
             _logger = logger;
@@ -65,6 +70,7 @@ namespace BankingSystem.Business.Implementations
             card.ExpiryDate = now.AddYears(4);
             card.Status = CardStatus.Active;
             card.Balance = 0m;
+            card.DailyLimit = _cardLimits.DefaultDailyLimit; //set by the bank*
             card.CreatedTime = now;
             card.UpdatedTime = now;
 
@@ -102,8 +108,11 @@ namespace BankingSystem.Business.Implementations
 
         // ───────────────────────────── Update ─────────────────────────────
 
+        // Admin only: the daily limit is a bank decision. (The controller also requires the Admin role.)
         public async Task UpdateCardAsync(int id, CardEditDto dto, CancellationToken cancellationToken = default)
         {
+            EnsureAdmin("change the daily limit of", id);
+
             var card = await LoadCardAsync(id, track: true, allowAdmin: true, cancellationToken);
 
             EnsureNotClosed(card);

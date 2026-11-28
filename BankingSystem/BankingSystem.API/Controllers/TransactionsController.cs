@@ -33,6 +33,16 @@ namespace BankingSystem.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = transaction.Id }, transaction);
         }
 
+        [HttpPost("deposit")]
+        [Authorize(Roles = "Admin")]
+        [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
+        public async Task<ActionResult<TransactionGetDto>> Deposit(
+            [FromBody] DepositDto dto, CancellationToken cancellationToken)
+        {
+            var transaction = await _transactionService.DepositAsync(dto, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, transaction);
+        }
+
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<TransactionGetDto>> GetById(int id, CancellationToken cancellationToken)

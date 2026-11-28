@@ -4,6 +4,7 @@ using BankingSystem.MVC.Options;
 using BankingSystem.MVC.Services.ApiClients.Implementations;
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.Http;
+using BankingSystem.MVC.Services.Portfolio;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -26,6 +27,8 @@ namespace BankingSystem.MVC
                 options.Filters.Add(new AuthorizeFilter());
 
                 options.Filters.Add<ApiExceptionFilter>();
+
+                options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
             });
 
             builder.Services.AddOptions<ApiOptions>()
@@ -41,17 +44,19 @@ namespace BankingSystem.MVC
             builder.Services.AddApiClient<IAuthApi, AuthApi>();
             builder.Services.AddApiClient<IAccountsApi, AccountsApi>();
             builder.Services.AddApiClient<ICardsApi, CardsApi>();
+            builder.Services.AddApiClient<ITransactionsApi, TransactionsApi>();
+            builder.Services.AddScoped<IPortfolioProvider, PortfolioProvider>();
 
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
                 {
                     options.Cookie.Name = "BankingSystem.Auth";
-                    options.Cookie.HttpOnly = true;                           
-                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;  
-                    options.Cookie.SameSite = SameSiteMode.Strict;            
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                    options.Cookie.SameSite = SameSiteMode.Strict;
                     options.LoginPath = "/Auth/Login";
                     options.AccessDeniedPath = "/Auth/AccessDenied";
-                    options.ExpireTimeSpan = TimeSpan.FromDays(7);            
+                    options.ExpireTimeSpan = TimeSpan.FromDays(7);
                     options.SlidingExpiration = false;
                 });
 

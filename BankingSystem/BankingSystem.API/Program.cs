@@ -1,8 +1,10 @@
 using BankingSystem.API.Extensions;
 using BankingSystem.API.Filters;
 using BankingSystem.API.Middlewares;
+using BankingSystem.API.OpenApi;
 using BankingSystem.API.Services;
 using BankingSystem.Business;
+using BankingSystem.Business.BankPolicies;
 using BankingSystem.Business.ExternalServices;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Core.Models;
@@ -41,7 +43,8 @@ namespace BankingSystem.API
                 });
 
                 builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());
-                builder.Services.AddOpenApi();
+                builder.Services.AddOpenApi(options =>
+                    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
 
                 builder.Services.AddHttpContextAccessor();
                 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
@@ -65,6 +68,11 @@ namespace BankingSystem.API
 
                 builder.Services.AddJwtAuthentication(builder.Configuration);
                 builder.Services.AddAuthorization();
+
+                builder.Services.AddOptions<CardLimitOptions>()
+                    .Bind(builder.Configuration.GetSection(CardLimitOptions.SectionName))
+                    .ValidateDataAnnotations()
+                    .ValidateOnStart();
 
                 builder.Services.AddOptions<CardEncryptionOptions>()
                     .Bind(builder.Configuration.GetSection("CardEncryption"))

@@ -43,11 +43,11 @@ public class ApiExceptionFilter : IAsyncExceptionFilter
                 ? http.Request.Path + http.Request.QueryString
                 : null;
 
-            context.Result = new RedirectToActionResult("Login", "Auth", new { returnUrl });
+            context.Result = new RedirectToActionResult("Login", "Auth", new { returnUrl, area = "" });
         }
         else if (exception.IsForbidden)
         {
-            context.Result = new RedirectToActionResult("AccessDenied", "Auth", null);
+            context.Result = new RedirectToActionResult("AccessDenied", "Auth", new { area = "" });
         }
         else if (exception.IsNotFound)
         {
