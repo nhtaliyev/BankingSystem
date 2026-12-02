@@ -1,0 +1,98 @@
+﻿@model CardListViewModel
+@{
+    ViewData["Title"] = "Cards";
+}
+
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light rounded p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <h6 class="mb-0">Cards</h6>
+
+            @* A plain GET form: choosing a status reloads the list with ?status=... (and goes back to page 1). *@
+            <form method="get" class="d-flex align-items-center gap-2">
+                <label for="status" class="form-label mb-0 text-muted">Status</label>
+                <select id="status" name="status" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                    <option value="">All</option>
+                    @foreach (var status in Enum.GetValues<CardStatus>())
+                    {
+                        <option value="@((int)status)" selected="@(Model.Status == status)">@status</option>
+                    }
+                </select>
+            </form>
+        </div>
+
+        @if (Model.Cards.Items.Count == 0)
+        {
+            <div class="text-muted">No cards match.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-start align-middle table-bordered table-hover mb-0">
+                    <thead>
+                        <tr class="text-dark">
+                            <th scope="col">Card</th>
+                            <th scope="col">Owner</th>
+                            <th scope="col">Account</th>
+                            <th scope="col">Expires</th>
+                            <th scope="col" class="text-end">Balance</th>
+                            <th scope="col" class="text-end">Daily limit</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var card in Model.Cards.Items)
+                        {
+                            <tr>
+                                <td class="font-monospace">@card.MaskedNumber</td>
+                                <td><a asp-controller="Customers" asp-action="Details" asp-route-id="@card.OwnerId">@card.OwnerName</a></td>
+                                <td>@card.AccountNumber <span class="text-muted">(@card.Currency)</span></td>
+                                <td>@card.ExpiryDisplay</td>
+                                <td class="text-end">@card.Balance.ToString("N2")</td>
+                                <td class="text-end">@card.DailyLimit.ToString("N2")</td>
+                                <td><partial name="_CardStatusBadge" model="card.Status" /></td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2 align-items-start">
+                                        @if (card.CanBlock)
+                                        {
+                                            <form asp-area="Admin" asp-controller="Cards" asp-action="Block" asp-route-id="@card.Id" method="post"
+                                                  onsubmit="return confirm('Block this card?');">
+                                                <partial name="_ReturnUrl" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Block</button>
+                                            </form>
+                                        }
+                                        @if (card.CanUnblock)
+                                        {
+                                            <form asp-area="Admin" asp-controller="Cards" asp-action="Unblock" asp-route-id="@card.Id" method="post">
+                                                <partial name="_ReturnUrl" />
+                                                <button type="submit" class="btn btn-sm btn-outline-primary">Unblock</button>
+                                            </form>
+                                        }
+                                        @if (card.CanSetLimit)
+                                        {
+                                            <details>
+                                                <summary class="btn btn-sm btn-outline-secondary">Set limit</summary>
+                                                <form asp-area="Admin" asp-controller="Cards" asp-action="SetLimit" asp-route-id="@card.Id" method="post"
+                                                      class="d-flex gap-2 mt-2">
+                                                    <partial name="_ReturnUrl" />
+                                                    <input type="hidden" name="rowVersion" value="@card.RowVersion" />
+                                                    <input name="dailyLimit" type="number" step="0.01" min="0.01" max="10000"
+                                                           value="@card.DailyLimit.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                           class="form-control form-control-sm w-auto" required />
+                                                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                                </form>
+                                            </details>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <partial name="_Pager" model="Model.Cards" />
+    </div>
+</div>

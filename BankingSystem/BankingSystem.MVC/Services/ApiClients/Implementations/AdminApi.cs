@@ -1,4 +1,5 @@
-﻿using BankingSystem.MVC.Services.ApiClients.Interfaces;
+﻿using BankingSystem.MVC.Enums;
+using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.ApiClients.Models;
 
 namespace BankingSystem.MVC.Services.ApiClients.Implementations
@@ -9,7 +10,6 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
 
         private static string Esc(string value) => Uri.EscapeDataString(value);
 
-        // ───────────── Users ─────────────
 
         public Task<PagedResponse<UserResponse>> GetUsersAsync(int page, int pageSize, CancellationToken cancellationToken = default) =>
             SendAsync<PagedResponse<UserResponse>>(HttpMethod.Get, $"api/users?page={page}&pageSize={pageSize}", cancellationToken: cancellationToken);
@@ -25,6 +25,28 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
 
         public Task AssignRoleAsync(string userId, string role, CancellationToken cancellationToken = default) =>
             SendAsync(HttpMethod.Post, $"api/users/{Esc(userId)}/roles/{Esc(role)}", cancellationToken: cancellationToken);
+
+
+        public Task<PagedResponse<CardAdminResponse>> GetCardsAsync(int page, int pageSize, CardStatus? status, CancellationToken cancellationToken = default)
+        {
+            var url = $"api/cards?page={page}&pageSize={pageSize}";
+            if (status is not null)
+                url += $"&status={(int)status.Value}";
+
+            return SendAsync<PagedResponse<CardAdminResponse>>(HttpMethod.Get, url, cancellationToken: cancellationToken);
+        }
+
+        public Task<PagedResponse<TransactionAdminResponse>> GetTransactionsAsync(
+            int page, int pageSize, TransactionType? type, TransactionStatus? status, CancellationToken cancellationToken = default)
+        {
+            var url = $"api/transactions/all?page={page}&pageSize={pageSize}";
+            if (type is not null)
+                url += $"&type={(int)type.Value}";
+            if (status is not null)
+                url += $"&status={(int)status.Value}";
+
+            return SendAsync<PagedResponse<TransactionAdminResponse>>(HttpMethod.Get, url, cancellationToken: cancellationToken);
+        }
 
         // ───────────── Accounts ─────────────
 

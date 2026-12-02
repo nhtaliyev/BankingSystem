@@ -1,0 +1,80 @@
+﻿@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="container-fluid pt-4 px-4">
+    <div class="row g-4">
+        <div class="col-sm-6 col-xl-4">
+            <div class="bg-light rounded d-flex align-items-center justify-content-between p-4">
+                <i class="fa fa-users fa-3x text-primary"></i>
+                <div class="ms-3 text-end">
+                    <p class="mb-2">Customers</p>
+                    <h6 class="mb-0">@Model.CustomerCount.ToString("N0")</h6>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <div class="bg-light rounded d-flex align-items-center justify-content-between p-4">
+                <i class="fa fa-credit-card fa-3x text-primary"></i>
+                <div class="ms-3 text-end">
+                    <p class="mb-2">Cards</p>
+                    <h6 class="mb-0">@Model.CardCount.ToString("N0")</h6>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-4">
+            <div class="bg-light rounded d-flex align-items-center justify-content-between p-4">
+                <i class="fa fa-exchange-alt fa-3x text-primary"></i>
+                <div class="ms-3 text-end">
+                    <p class="mb-2">Transactions</p>
+                    <h6 class="mb-0">@Model.TransactionCount.ToString("N0")</h6>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light text-center rounded p-4">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h6 class="mb-0">Recent transactions</h6>
+            <a asp-controller="Transactions" asp-action="Index">Show all</a>
+        </div>
+
+        @if (Model.RecentTransactions.Count == 0)
+        {
+            <div class="text-muted">There are no transactions yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-start align-middle table-bordered table-hover mb-0">
+                    <thead>
+                        <tr class="text-dark">
+                            <th scope="col">Date</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">From</th>
+                            <th scope="col">To</th>
+                            <th scope="col" class="text-end">Amount</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var transaction in Model.RecentTransactions)
+                        {
+                            <tr>
+                                <td>@transaction.CreatedAtDisplay</td>
+                                <td>@transaction.Type</td>
+                                <td>@transaction.FromLabel</td>
+                                <td>@transaction.ToLabel</td>
+                                <td class="text-end">@transaction.Amount.ToString("N2") @transaction.Currency</td>
+                                <td><partial name="_TransactionStatusBadge" model="transaction.Status" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

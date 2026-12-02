@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BankingSystem.MVC.Areas.Admin.Controllers
 {
-    // Every admin controller inherits this, so the Area and the Admin-role requirement can't be forgotten.
-    // This is only the first gate: the API checks the Admin role again on every admin call.
     [Area("Admin")]
     [Authorize(Roles = RoleNames.Admin)]
     public abstract class AdminControllerBase : Controller
     {
-        protected async Task<IActionResult> ExecuteAsync(string userId, Func<Task> apiCall, string successMessage)
+        protected const int PageSize = 20;
+
+        protected async Task<IActionResult> ExecuteAsync(string? returnUrl, Func<Task> apiCall, string successMessage)
         {
             try
             {
@@ -23,7 +23,9 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
                 TempData["ErrorMessage"] = ex.ToDisplayMessage();
             }
 
-            return RedirectToAction("Details", "Users", new { area = "Admin", id = userId });
+            return Url.IsLocalUrl(returnUrl)
+                ? LocalRedirect(returnUrl!)
+                : RedirectToAction("Index", "Home", new { area = "Admin" });
         }
     }
 }

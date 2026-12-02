@@ -1,4 +1,6 @@
-﻿using BankingSystem.Business.DTOs.CardDTOs;
+﻿using BankingSystem.Core.Enums;
+using BankingSystem.Business.PaginatedLists;
+using BankingSystem.Business.DTOs.CardDTOs;
 using BankingSystem.Business.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -28,6 +30,18 @@ namespace BankingSystem.API.Controllers
             return CreatedAtAction(nameof(GetById), new { id = card.Id }, card);
         }
 
+        [HttpGet]
+        [Authorize(Roles = "Admin")]
+        [ProducesResponseType(typeof(PagedResult<CardAdminListDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<PagedResult<CardAdminListDto>>> GetAll(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20,
+            [FromQuery] CardStatus? status = null,
+            CancellationToken cancellationToken = default)
+        {
+            return Ok(await _cardService.GetAllAsync(page, pageSize, status, cancellationToken));
+        }
+
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(CardGetDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<CardGetDto>> GetById(int id, CancellationToken cancellationToken)
@@ -45,7 +59,6 @@ namespace BankingSystem.API.Controllers
             return Ok(cards);
         }
 
-        // Changes the card daily limit. Admin only: the limit is set by the bank, not by the cardholder.
         [HttpPut("{id:int}")]
         [Authorize(Roles = "Admin")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]

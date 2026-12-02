@@ -1,21 +1,23 @@
-@model BankingSystem.MVC.ViewModels.Admin.UserDetailsViewModel
+﻿@model UserDetailsViewModel
 @{
     ViewData["Title"] = Model.FullName;
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a asp-action="Index">Users</a></li>
-        <li class="breadcrumb-item active" aria-current="page">@Model.FullName</li>
-    </ol>
-</nav>
+<div class="container-fluid pt-4 px-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-0">
+            <li class="breadcrumb-item"><a asp-action="Index">Customers</a></li>
+            <li class="breadcrumb-item active" aria-current="page">@Model.FullName</li>
+        </ol>
+    </nav>
+</div>
 
-@* ───────────── Profile and user-level actions ───────────── *@
-<div class="card mb-4">
-    <div class="card-body">
-        <h1 class="h4">@Model.FullName</h1>
+@* ───────────── Profile and customer-level actions ───────────── *@
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light rounded p-4">
+        <h6 class="mb-4">@Model.FullName</h6>
 
-        <dl class="row mb-3">
+        <dl class="row mb-4">
             <dt class="col-sm-3">Email</dt>
             <dd class="col-sm-9">@Model.Email</dd>
             <dt class="col-sm-3">Phone</dt>
@@ -34,8 +36,9 @@
         <div class="d-flex flex-wrap gap-3 align-items-center">
             @if (Model.AssignableRoles.Count > 0)
             {
-                <form asp-area="Admin" asp-controller="Users" asp-action="AssignRole" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
-                    <select name="role" class="form-select form-select-sm" required>
+                <form asp-area="Admin" asp-controller="Customers" asp-action="AssignRole" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                    <partial name="_ReturnUrl" />
+                    <select name="role" class="form-select form-select-sm w-auto" required>
                         @foreach (var role in Model.AssignableRoles)
                         {
                             <option value="@role">@role</option>
@@ -45,47 +48,48 @@
                 </form>
             }
 
-            <form asp-area="Admin" asp-controller="Users" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
-                  onsubmit="return confirm('Deactivate this user? They will be locked out and signed out everywhere.');">
-                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate user</button>
+            <form asp-area="Admin" asp-controller="Customers" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
+                  onsubmit="return confirm('Deactivate this customer? They will be locked out and signed out everywhere.');">
+                <partial name="_ReturnUrl" />
+                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate customer</button>
             </form>
         </div>
     </div>
 </div>
 
 @* ───────────── Accounts and cards ───────────── *@
-<h2 class="h4 mb-3">Accounts</h2>
+<div class="container-fluid pt-4 px-4">
+    <h6 class="mb-3">Accounts</h6>
 
-@if (Model.Accounts.Count == 0)
-{
-    <div class="alert alert-info">This user has no accounts.</div>
-}
+    @if (Model.Accounts.Count == 0)
+    {
+        <div class="bg-light rounded p-4 text-muted">This customer has no accounts.</div>
+    }
 
-@foreach (var account in Model.Accounts)
-{
-    <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <div>
-                <strong>@account.AccountNumber</strong>
-                <span class="text-muted ms-2">@account.Balance.ToString("N2") @account.Currency</span>
+    @foreach (var account in Model.Accounts)
+    {
+        <div class="bg-light rounded p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <strong>@account.AccountNumber</strong>
+                    <span class="text-muted ms-2">@account.Balance.ToString("N2") @account.Currency</span>
+                </div>
+                <partial name="_AccountStatusBadge" model="account.Status" />
             </div>
-            <partial name="_AccountStatusBadge" model="account.Status" />
-        </div>
 
-        <div class="card-body">
             <div class="d-flex flex-wrap gap-2 align-items-start mb-3">
                 @if (account.CanBlock)
                 {
                     <form asp-area="Admin" asp-controller="Accounts" asp-action="Block" asp-route-id="@account.Id" method="post"
                           onsubmit="return confirm('Block this account?');">
-                        <input type="hidden" name="userId" value="@Model.Id" />
+                        <partial name="_ReturnUrl" />
                         <button type="submit" class="btn btn-outline-danger btn-sm">Block account</button>
                     </form>
                 }
                 @if (account.CanUnblock)
                 {
                     <form asp-area="Admin" asp-controller="Accounts" asp-action="Unblock" asp-route-id="@account.Id" method="post">
-                        <input type="hidden" name="userId" value="@Model.Id" />
+                        <partial name="_ReturnUrl" />
                         <button type="submit" class="btn btn-outline-primary btn-sm">Unblock account</button>
                     </form>
                 }
@@ -96,7 +100,7 @@
                         <form asp-area="Admin" asp-controller="Accounts" asp-action="Deposit" asp-route-id="@account.Id" method="post"
                               class="d-flex flex-wrap gap-2 mt-2"
                               onsubmit="return confirm('Put this amount into the customer account?');">
-                            <input type="hidden" name="userId" value="@Model.Id" />
+                            <partial name="_ReturnUrl" />
                             <input name="amount" type="number" step="0.01" min="0.01" max="1000000" class="form-control form-control-sm w-auto"
                                    placeholder="Amount (@account.Currency)" required />
                             <input name="description" maxlength="200" class="form-control form-control-sm w-auto" placeholder="Description" />
@@ -113,15 +117,15 @@
             else
             {
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
+                    <table class="table text-start align-middle table-bordered table-hover mb-0">
                         <thead>
-                            <tr>
-                                <th>Card</th>
-                                <th>Expires</th>
-                                <th class="text-end">Balance</th>
-                                <th class="text-end">Daily limit</th>
-                                <th>Status</th>
-                                <th>Actions</th>
+                            <tr class="text-dark">
+                                <th scope="col">Card</th>
+                                <th scope="col">Expires</th>
+                                <th scope="col" class="text-end">Balance</th>
+                                <th scope="col" class="text-end">Daily limit</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -139,14 +143,14 @@
                                             {
                                                 <form asp-area="Admin" asp-controller="Cards" asp-action="Block" asp-route-id="@card.Id" method="post"
                                                       onsubmit="return confirm('Block this card?');">
-                                                    <input type="hidden" name="userId" value="@Model.Id" />
+                                                    <partial name="_ReturnUrl" />
                                                     <button type="submit" class="btn btn-outline-danger btn-sm">Block</button>
                                                 </form>
                                             }
                                             @if (card.CanUnblock)
                                             {
                                                 <form asp-area="Admin" asp-controller="Cards" asp-action="Unblock" asp-route-id="@card.Id" method="post">
-                                                    <input type="hidden" name="userId" value="@Model.Id" />
+                                                    <partial name="_ReturnUrl" />
                                                     <button type="submit" class="btn btn-outline-primary btn-sm">Unblock</button>
                                                 </form>
                                             }
@@ -156,7 +160,7 @@
                                                     <summary class="btn btn-outline-secondary btn-sm">Set limit</summary>
                                                     <form asp-area="Admin" asp-controller="Cards" asp-action="SetLimit" asp-route-id="@card.Id" method="post"
                                                           class="d-flex gap-2 mt-2">
-                                                        <input type="hidden" name="userId" value="@Model.Id" />
+                                                        <partial name="_ReturnUrl" />
                                                         <input type="hidden" name="rowVersion" value="@card.RowVersion" />
                                                         <input name="dailyLimit" type="number" step="0.01" min="0.01" max="10000"
                                                                value="@card.DailyLimit.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
@@ -174,5 +178,5 @@
                 </div>
             }
         </div>
-    </div>
-}
+    }
+</div>

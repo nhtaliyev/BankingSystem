@@ -14,17 +14,17 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
         }
 
         [HttpPost]
-        public Task<IActionResult> Block(int id, string userId, CancellationToken cancellationToken) =>
-            ExecuteAsync(userId, () => _adminApi.BlockAccountAsync(id, cancellationToken), "The account has been blocked.");
+        public Task<IActionResult> Block(int id, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(returnUrl, () => _adminApi.BlockAccountAsync(id, cancellationToken), "The account has been blocked.");
 
         [HttpPost]
-        public Task<IActionResult> Unblock(int id, string userId, CancellationToken cancellationToken) =>
-            ExecuteAsync(userId, () => _adminApi.UnblockAccountAsync(id, cancellationToken), "The account has been unblocked.");
+        public Task<IActionResult> Unblock(int id, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(returnUrl, () => _adminApi.UnblockAccountAsync(id, cancellationToken), "The account has been unblocked.");
 
         [HttpPost]
-        public Task<IActionResult> Deposit(int id, string userId, decimal amount, string? description, CancellationToken cancellationToken) =>
+        public Task<IActionResult> Deposit(int id, decimal amount, string? description, string? returnUrl, CancellationToken cancellationToken) =>
             ExecuteAsync(
-                userId,
+                returnUrl,
                 () => _adminApi.DepositAsync(
                     new DepositRequest(id, amount, string.IsNullOrWhiteSpace(description) ? null : description.Trim()),
                     cancellationToken),

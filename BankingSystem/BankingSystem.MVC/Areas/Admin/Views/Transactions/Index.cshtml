@@ -1,0 +1,73 @@
+﻿@model TransactionListViewModel
+@{
+    ViewData["Title"] = "Transactions";
+}
+
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light rounded p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <h6 class="mb-0">Transactions</h6>
+
+            <form method="get" class="d-flex flex-wrap align-items-center gap-2">
+                <label for="type" class="form-label mb-0 text-muted">Type</label>
+                <select id="type" name="type" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                    <option value="">All</option>
+                    @foreach (var type in Enum.GetValues<TransactionType>())
+                    {
+                        <option value="@((int)type)" selected="@(Model.Type == type)">@type</option>
+                    }
+                </select>
+
+                <label for="status" class="form-label mb-0 ms-2 text-muted">Status</label>
+                <select id="status" name="status" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+                    <option value="">All</option>
+                    @foreach (var status in Enum.GetValues<TransactionStatus>())
+                    {
+                        <option value="@((int)status)" selected="@(Model.Status == status)">@status</option>
+                    }
+                </select>
+            </form>
+        </div>
+
+        @if (Model.Transactions.Items.Count == 0)
+        {
+            <div class="text-muted">No transactions match.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-start align-middle table-bordered table-hover mb-0">
+                    <thead>
+                        <tr class="text-dark">
+                            <th scope="col">#</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">From</th>
+                            <th scope="col">To</th>
+                            <th scope="col">Description</th>
+                            <th scope="col" class="text-end">Amount</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var transaction in Model.Transactions.Items)
+                        {
+                            <tr>
+                                <td>@transaction.Id</td>
+                                <td>@transaction.CreatedAtDisplay</td>
+                                <td>@transaction.Type</td>
+                                <td>@transaction.FromLabel</td>
+                                <td>@transaction.ToLabel</td>
+                                <td>@transaction.Description</td>
+                                <td class="text-end">@transaction.Amount.ToString("N2") @transaction.Currency</td>
+                                <td><partial name="_TransactionStatusBadge" model="transaction.Status" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <partial name="_Pager" model="Model.Transactions" />
+    </div>
+</div>

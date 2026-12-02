@@ -1,4 +1,6 @@
-﻿using BankingSystem.Business.DTOs.TransactionDTOs;
+﻿using BankingSystem.Core.Enums;
+using BankingSystem.Business.PaginatedLists;
+using BankingSystem.Business.DTOs.TransactionDTOs;
 using BankingSystem.Business.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +43,19 @@ namespace BankingSystem.API.Controllers
         {
             var transaction = await _transactionService.DepositAsync(dto, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, transaction);
+        }
+
+        [HttpGet("all")]
+        [Authorize(Roles = "Admin")]
+        [ProducesResponseType(typeof(PagedResult<TransactionAdminListDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<PagedResult<TransactionAdminListDto>>> GetAll(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20,
+            [FromQuery] TransactionType? type = null,
+            [FromQuery] TransactionStatus? status = null,
+            CancellationToken cancellationToken = default)
+        {
+            return Ok(await _transactionService.GetAllAsync(page, pageSize, type, status, cancellationToken));
         }
 
         [HttpGet("{id:int}")]

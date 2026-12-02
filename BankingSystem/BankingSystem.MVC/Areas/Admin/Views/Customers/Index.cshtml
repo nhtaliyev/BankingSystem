@@ -1,0 +1,48 @@
+﻿@model CustomerListViewModel
+@{
+    ViewData["Title"] = "Customers";
+}
+
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light rounded p-4">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h6 class="mb-0">Customers</h6>
+            <span class="text-muted">@Model.Customers.TotalCount in total</span>
+        </div>
+
+        @if (Model.Customers.Items.Count == 0)
+        {
+            <div class="text-muted">There are no customers.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-start align-middle table-bordered table-hover mb-0">
+                    <thead>
+                        <tr class="text-dark">
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var customer in Model.Customers.Items)
+                        {
+                            <tr>
+                                <td>@customer.FullName</td>
+                                <td>@customer.Email</td>
+                                <td>@customer.PhoneNumber</td>
+                                <td class="text-end">
+                                    <a asp-action="Details" asp-route-id="@customer.Id" class="btn btn-sm btn-primary">Manage</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <partial name="_Pager" model="Model.Customers" />
+    </div>
+</div>

@@ -1,17 +1,17 @@
 ﻿using BankingSystem.MVC.Constants;
+using BankingSystem.MVC.Mapping;
+using BankingSystem.MVC.PaginatedLists;
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.ViewModels.Admin;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BankingSystem.MVC.Areas.Admin.Controllers
 {
-    public class UsersController : AdminControllerBase
+    public class CustomersController : AdminControllerBase
     {
-        private const int PageSize = 20;
-
         private readonly IAdminApi _adminApi;
 
-        public UsersController(IAdminApi adminApi)
+        public CustomersController(IAdminApi adminApi)
         {
             _adminApi = adminApi;
         }
@@ -24,24 +24,16 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
 
             var result = await _adminApi.GetUsersAsync(page, PageSize, cancellationToken);
 
-            return View(new UserListViewModel
+            return View(new CustomerListViewModel
             {
-                Page = result.Page,
-                TotalPages = result.TotalPages,
-                TotalCount = result.TotalCount,
-                Users = result.Items.Select(u => new UserSummaryViewModel
-                {
-                    Id = u.AppUserId,
-                    FullName = u.FullName,
-                    Email = u.Email,
-                    PhoneNumber = u.PhoneNumber
-                }).ToList()
+                Customers = result.ToPagedResult(user => user.ToViewModel())
             });
         }
 
         [HttpGet]
         public async Task<IActionResult> Details(string id, CancellationToken cancellationToken)
         {
+            // Sequential calls on purpose (a parallel burst could race on the token refresh).
             var user = await _adminApi.GetUserAsync(id, cancellationToken);
             var roles = await _adminApi.GetUserRolesAsync(id, cancellationToken);
             var accounts = await _adminApi.GetAccountsOfUserAsync(id, cancellationToken);
@@ -85,19 +77,20 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
         }
 
         [HttpPost]
-        public Task<IActionResult> Deactivate(string id, CancellationToken cancellationToken) =>
-            ExecuteAsync(id, () => _adminApi.DeactivateUserAsync(id, cancellationToken), "The user has been deactivated.");
+        public Task<IActionResult> Deactivate(string id, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(returnUrl, () => _adminApi.DeactivateUserAsync(id, cancellationToken), "The customer has been deactivated.");
 
         [HttpPost]
-        public Task<IActionResult> AssignRole(string id, string role, CancellationToken cancellationToken)
+        public Task<IActionResult> AssignRole(string id, string role, string? returnUrl, CancellationToken cancellationToken)
         {
             if (!RoleNames.All.Contains(role))
             {
                 TempData["ErrorMessage"] = "Unknown role.";
-                return Task.FromResult<IActionResult>(RedirectToAction(nameof(Details), new { area = "Admin", id }));
+                return Task.FromResult<IActionResult>(
+                    Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction(nameof(Index)));
             }
 
-            return ExecuteAsync(id, () => _adminApi.AssignRoleAsync(id, role, cancellationToken), $"Role '{role}' has been assigned.");
+            return ExecuteAsync(returnUrl, () => _adminApi.AssignRoleAsync(id, role, cancellationToken), $"Role '{role}' has been assigned.");
         }
     }
 }

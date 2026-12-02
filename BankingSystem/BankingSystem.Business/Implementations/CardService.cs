@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using BankingSystem.Business.PaginatedLists;
+using AutoMapper;
 using BankingSystem.Business.DTOs.CardDTOs;
 using BankingSystem.Business.BankPolicies;
 using BankingSystem.Business.Exceptions;
@@ -70,7 +71,7 @@ namespace BankingSystem.Business.Implementations
             card.ExpiryDate = now.AddYears(4);
             card.Status = CardStatus.Active;
             card.Balance = 0m;
-            card.DailyLimit = _cardLimits.DefaultDailyLimit; //set by the bank*
+            card.DailyLimit = _cardLimits.DefaultDailyLimit; 
             card.CreatedTime = now;
             card.UpdatedTime = now;
 
@@ -85,6 +86,54 @@ namespace BankingSystem.Business.Implementations
         }
 
         // ────────────────────────────── Read ──────────────────────────────
+
+        // admin only:
+        public async Task<PagedResult<CardAdminListDto>> GetAllAsync(
+            int page = 1, int pageSize = 20, CardStatus? status = null, CancellationToken cancellationToken = default)
+        {
+            if (!_currentUser.IsAdmin)
+            {
+                _logger.LogWarning("Access denied: user {UserId} tried to list all cards without the Admin role", _currentUser.UserId);
+                throw new ForbiddenException("This action requires the Admin role.");
+            }
+
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 20;
+
+            var query = _cardRepository.GetByExpression(asNoTracking: true);
+            if (status is not null)
+                query = query.Where(c => c.Status == status.Value);
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var items = await query
+                .OrderByDescending(c => c.CreatedTime)
+                .ThenByDescending(c => c.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(c => new CardAdminListDto(
+                    c.Id,
+                    c.CardNumberLast4,
+                    c.ExpiryDate,
+                    c.Status,
+                    c.Balance,
+                    c.DailyLimit,
+                    c.RowVersion,
+                    c.AccountId,
+                    c.Account.AccountNumber,
+                    c.Account.Currency,
+                    c.Account.AppUserId,
+                    c.Account.User.FullName))
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<CardAdminListDto>
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
+        }
 
         public async Task<CardGetDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
@@ -108,7 +157,7 @@ namespace BankingSystem.Business.Implementations
 
         // ───────────────────────────── Update ─────────────────────────────
 
-        // Admin only: the daily limit is a bank decision. (The controller also requires the Admin role.)
+        // admin only: 
         public async Task UpdateCardAsync(int id, CardEditDto dto, CancellationToken cancellationToken = default)
         {
             EnsureAdmin("change the daily limit of", id);

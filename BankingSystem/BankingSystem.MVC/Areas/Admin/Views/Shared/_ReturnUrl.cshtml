@@ -1,0 +1,3 @@
+﻿@* Posted with every admin button so the action can send the admin back to exactly this page
+   (same filters, same page number). The controller only follows it if it is a local URL. *@
+<input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />

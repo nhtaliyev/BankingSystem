@@ -42,6 +42,7 @@ namespace BankingSystem.MVC
             builder.Services.AddHttpClient(TokenHandler.RawClientName, ApiClientRegistration.ConfigureClient);
 
             builder.Services.AddApiClient<IAuthApi, AuthApi>();
+            builder.Services.AddApiClient<IAdminApi, AdminApi>();
             builder.Services.AddApiClient<IAccountsApi, AccountsApi>();
             builder.Services.AddApiClient<ICardsApi, CardsApi>();
             builder.Services.AddApiClient<ITransactionsApi, TransactionsApi>();
@@ -84,6 +85,11 @@ namespace BankingSystem.MVC
             app.UseAuthorization();
 
             app.MapStaticAssets();
+
+            app.MapControllerRoute(
+                name: "areas",
+                pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}")
+                .WithStaticAssets();
 
             app.MapControllerRoute(
                 name: "default",

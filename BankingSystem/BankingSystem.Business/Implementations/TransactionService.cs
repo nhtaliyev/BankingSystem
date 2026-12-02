@@ -1,4 +1,5 @@
-﻿using AutoMapper;
+﻿using BankingSystem.Business.PaginatedLists;
+using AutoMapper;
 using BankingSystem.Business.DTOs.TransactionDTOs;
 using BankingSystem.Business.Exceptions;
 using BankingSystem.Business.Interfaces;
@@ -146,7 +147,6 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
-        // Admin only. The bank's way of putting money into a customer's account
         public async Task<TransactionGetDto> DepositAsync(DepositDto dto, CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
@@ -207,6 +207,59 @@ namespace BankingSystem.Business.Implementations
                 transaction.Id, transaction.Amount, transaction.Currency, account.Id, _currentUser.UserId);
 
             return _mapper.Map<TransactionGetDto>(transaction);
+        }
+
+        public async Task<PagedResult<TransactionAdminListDto>> GetAllAsync(
+            int page = 1, int pageSize = 20, TransactionType? type = null, TransactionStatus? status = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (!_currentUser.IsAdmin)
+            {
+                _logger.LogWarning("Access denied: user {UserId} tried to list all transactions without the Admin role", _currentUser.UserId);
+                throw new ForbiddenException("This action requires the Admin role.");
+            }
+
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 20;
+
+            var query = _transactionRepository.GetByExpression(asNoTracking: true);
+            if (type is not null)
+                query = query.Where(t => t.Type == type.Value);
+            if (status is not null)
+                query = query.Where(t => t.Status == status.Value);
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var items = await query
+                .OrderByDescending(t => t.CreatedTime)
+                .ThenByDescending(t => t.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(t => new TransactionAdminListDto(
+                    t.Id,
+                    t.Type,
+                    t.Status,
+                    t.Amount,
+                    t.Currency,
+                    t.Description,
+                    t.CreatedTime,
+                    t.FromAccount != null ? t.FromAccount.AccountNumber : null,
+                    t.FromCard != null ? t.FromCard.CardNumberLast4 : null,
+                    t.FromAccount != null ? t.FromAccount.User.FullName
+                        : t.FromCard != null ? t.FromCard.Account.User.FullName : null,
+                    t.ToAccount != null ? t.ToAccount.AccountNumber : null,
+                    t.ToCard != null ? t.ToCard.CardNumberLast4 : null,
+                    t.ToAccount != null ? t.ToAccount.User.FullName
+                        : t.ToCard != null ? t.ToCard.Account.User.FullName : null))
+                .ToListAsync(cancellationToken);
+
+            return new PagedResult<TransactionAdminListDto>
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
         }
 
         public async Task<TransactionGetDto> GetByIdAsync(string appUserId, int transactionId, CancellationToken cancellationToken = default)

@@ -1,4 +1,5 @@
-﻿using BankingSystem.MVC.Services.ApiClients.Models;
+﻿using BankingSystem.MVC.Enums;
+using BankingSystem.MVC.Services.ApiClients.Models;
 
 namespace BankingSystem.MVC.Services.ApiClients.Interfaces
 {
@@ -9,6 +10,9 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
         Task<IReadOnlyList<string>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default);
         Task DeactivateUserAsync(string userId, CancellationToken cancellationToken = default);
         Task AssignRoleAsync(string userId, string role, CancellationToken cancellationToken = default);
+
+        Task<PagedResponse<CardAdminResponse>> GetCardsAsync(int page, int pageSize, CardStatus? status, CancellationToken cancellationToken = default);
+        Task<PagedResponse<TransactionAdminResponse>> GetTransactionsAsync(int page, int pageSize, TransactionType? type, TransactionStatus? status, CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<AccountResponse>> GetAccountsOfUserAsync(string userId, CancellationToken cancellationToken = default);
         Task BlockAccountAsync(int accountId, CancellationToken cancellationToken = default);
