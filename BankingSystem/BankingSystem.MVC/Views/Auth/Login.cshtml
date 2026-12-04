@@ -1,43 +1,41 @@
-﻿@model LoginViewModel
+@model LoginViewModel
 @{
+    Layout = "_AuthLayout";
     ViewData["Title"] = "Log in";
 }
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-6 col-lg-4">
-        <h1 class="h3 mb-4">Log in</h1>
+<h1 class="mb-1">Welcome back</h1>
+<p class="text-muted mb-4">Log in to manage your accounts and cards.</p>
 
-        <form asp-action="Login" method="post">
-            @* ModelOnly = shows only form-level errors (e.g. "Invalid credentials"); field errors appear under their inputs. *@
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+<form asp-action="Login" method="post">
+    @* ModelOnly = shows only form-level errors (e.g. "Invalid credentials"); field errors appear under their inputs. *@
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-            <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="ReturnUrl" />
 
-            <div class="mb-3">
-                <label asp-for="Email" class="form-label"></label>
-                <input asp-for="Email" class="form-control" autocomplete="username" />
-                <span asp-validation-for="Email" class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" class="form-control" autocomplete="current-password" />
-                <span asp-validation-for="Password" class="text-danger"></span>
-            </div>
-
-            <div class="form-check mb-3">
-                <input asp-for="RememberMe" class="form-check-input" />
-                <label asp-for="RememberMe" class="form-check-label"></label>
-            </div>
-
-            <button type="submit" class="btn btn-primary w-100">Log in</button>
-        </form>
-
-        <p class="mt-3 text-center">
-            No account yet? <a asp-action="Register">Register</a>
-        </p>
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label"></label>
+        <input asp-for="Email" class="form-control" autocomplete="username" placeholder="you@example.com" />
+        <span asp-validation-for="Email" class="text-danger small"></span>
     </div>
-</div>
+
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Password" class="text-danger small"></span>
+    </div>
+
+    <div class="form-check mb-4">
+        <input asp-for="RememberMe" class="form-check-input" />
+        <label asp-for="RememberMe" class="form-check-label"></label>
+    </div>
+
+    <button type="submit" class="btn btn-primary w-100 py-2">Log in</button>
+</form>
+
+<p class="mt-4 text-center text-muted">
+    New here? <a asp-action="Register" class="fw-semibold">Create an account</a>
+</p>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

@@ -2,6 +2,8 @@
 using AutoMapper;
 using BankingSystem.Business.DTOs.TransactionDTOs;
 using BankingSystem.Business.Exceptions;
+using BankingSystem.Business.ExternalServices.Interfaces;
+using BankingSystem.Business.Helpers;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Core.Enums;
 using BankingSystem.Core.Models;
@@ -21,6 +23,7 @@ namespace BankingSystem.Business.Implementations
         private readonly IGenericRepository<Account> _accountRepository;
         private readonly IGenericRepository<Card> _cardRepository;
         private readonly ICurrentUserService _currentUser;
+        private readonly ICardEncryptionService _cardEncryption;
         private readonly TimeProvider _timeProvider;
         private readonly IMapper _mapper;
         private readonly ILogger<TransactionService> _logger;
@@ -30,6 +33,7 @@ namespace BankingSystem.Business.Implementations
             IGenericRepository<Account> accountRepository,
             IGenericRepository<Card> cardRepository,
             ICurrentUserService currentUser,
+            ICardEncryptionService cardEncryption,
             TimeProvider timeProvider,
             IMapper mapper,
             ILogger<TransactionService> logger)
@@ -38,6 +42,7 @@ namespace BankingSystem.Business.Implementations
             _accountRepository = accountRepository;
             _cardRepository = cardRepository;
             _currentUser = currentUser;
+            _cardEncryption = cardEncryption;
             _timeProvider = timeProvider;
             _mapper = mapper;
             _logger = logger;
@@ -53,10 +58,13 @@ namespace BankingSystem.Business.Implementations
                 throw new BadRequestException("Amount must be greater than zero.");
             if (decimal.Round(dto.Amount, MoneyDecimals) != dto.Amount)
                 throw new BadRequestException($"Amount can have at most {MoneyDecimals} decimal places.");
+            if (!string.IsNullOrWhiteSpace(dto.ToCardNumber))
+                dto = await ResolveCardNumberAsync(appUserId, dto, cancellationToken);
+
             if ((dto.FromAccountId is null) == (dto.FromCardId is null))
                 throw new BadRequestException("Specify exactly one source: an account or a card.");
             if ((dto.ToAccountId is null) == (dto.ToCardId is null))
-                throw new BadRequestException("Specify exactly one destination: an account or a card.");
+                throw new BadRequestException("Specify exactly one destination: an account, a card or a card number.");
             if ((dto.FromAccountId.HasValue && dto.FromAccountId == dto.ToAccountId) ||
                 (dto.FromCardId.HasValue && dto.FromCardId == dto.ToCardId))
                 throw new InvalidTransactionException("Source and destination cannot be the same.");
@@ -147,6 +155,32 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
+        private async Task<TransactionCreateDto> ResolveCardNumberAsync(
+            string appUserId, TransactionCreateDto dto, CancellationToken cancellationToken)
+        {
+            if (dto.ToAccountId.HasValue || dto.ToCardId.HasValue)
+                throw new BadRequestException("Specify exactly one destination: an account, a card or a card number.");
+
+            if (!CardNumberFormat.TryNormalize(dto.ToCardNumber, out var digits) || !CardNumberFormat.IsLuhnValid(digits))
+                throw new BadRequestException("Enter a valid card number.");
+
+            var hash = _cardEncryption.ComputeHash(digits);
+
+            var cardId = await _cardRepository
+                .GetByExpression(asNoTracking: true, expression: c => c.CardNumberHash == hash)
+                .Select(c => (int?)c.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (cardId is null)
+            {
+                _logger.LogWarning("Transfer rejected for user {UserId}: unknown destination card number", appUserId);
+                throw new InvalidTransactionException("The destination cannot receive this transfer.");
+            }
+
+            return dto with { ToCardId = cardId, ToCardNumber = null };
+        }
+
+        // Admin only. The bank's way of putting money into a customer's account
         public async Task<TransactionGetDto> DepositAsync(DepositDto dto, CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
@@ -209,6 +243,7 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
+        // Admin only: every transaction in the bank, newest first, optionally filtered by type and/or status.
         public async Task<PagedResult<TransactionAdminListDto>> GetAllAsync(
             int page = 1, int pageSize = 20, TransactionType? type = null, TransactionStatus? status = null,
             CancellationToken cancellationToken = default)

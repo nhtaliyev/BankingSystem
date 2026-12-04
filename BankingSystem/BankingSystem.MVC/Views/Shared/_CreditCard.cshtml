@@ -1,0 +1,23 @@
+@model BankingSystem.MVC.ViewModels.Cards.CardViewModel
+@{
+    var variant = Model.Status switch
+    {
+        BankingSystem.MVC.Enums.CardStatus.Frozen => "credit-card--frozen",
+        BankingSystem.MVC.Enums.CardStatus.Blocked => "credit-card--blocked",
+        BankingSystem.MVC.Enums.CardStatus.Closed => "credit-card--closed",
+        BankingSystem.MVC.Enums.CardStatus.Expired => "credit-card--expired",
+        _ => ""
+    };
+}
+@* The number shown here is the masked one, except right after "Show card number" (RevealedNumber is set). *@
+<div class="credit-card @variant">
+    <div class="credit-card__top">
+        <span class="credit-card__chip"></span>
+        <partial name="_CardStatusBadge" model="Model.Status" />
+    </div>
+    <div class="credit-card__number">@(Model.RevealedNumber ?? Model.MaskedNumber)</div>
+    <div class="credit-card__bottom">
+        <div><span class="label">Expires</span>@Model.ExpiryDisplay</div>
+        <div class="text-end"><span class="label">Daily limit</span>@Model.DailyLimit.ToString("N2")</div>
+    </div>
+</div>

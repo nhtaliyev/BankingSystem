@@ -5,15 +5,25 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace BankingSystem.MVC.ViewModels.Transactions
 {
-    public class TransferViewModel
+    public enum TransferDestination
+    {
+        Own,
+        CardNumber
+    }
+
+    public class TransferViewModel : IValidatableObject
     {
         [Required(ErrorMessage = "Choose where the money comes from")]
         [Display(Name = "From")]
         public string? From { get; set; }
 
-        [Required(ErrorMessage = "Choose where the money goes")]
+        public TransferDestination DestinationMode { get; set; } = TransferDestination.Own;
+
         [Display(Name = "To")]
         public string? To { get; set; }
+
+        [Display(Name = "Recipient's card number")]
+        public string? ToCardNumber { get; set; }
 
         [Required(ErrorMessage = "Enter an amount")]
         [Range(0.01, 1000000, ErrorMessage = "Amount must be between 0.01 and 1,000,000")]
@@ -22,10 +32,24 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         [StringLength(200)]
         public string? Description { get; set; }
 
+        // treat these non-nullable lists as "required" and the form would always be invalid.
         [BindNever, ValidateNever]
         public List<SelectListItem> Sources { get; set; } = [];
 
         [BindNever, ValidateNever]
         public List<SelectListItem> Destinations { get; set; } = [];
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (DestinationMode == TransferDestination.Own)
+            {
+                if (string.IsNullOrWhiteSpace(To))
+                    yield return new ValidationResult("Choose where the money goes", [nameof(To)]);
+            }
+            else if (!CardNumberInput.TryParse(ToCardNumber, out _))
+            {
+                yield return new ValidationResult("Enter a valid card number (13 to 19 digits)", [nameof(ToCardNumber)]);
+            }
+        }
     }
 }

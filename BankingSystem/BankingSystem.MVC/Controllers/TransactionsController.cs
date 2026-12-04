@@ -53,27 +53,38 @@ namespace BankingSystem.MVC.Controllers
         {
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 
-            var hasFrom = TransferEndpoint.TryParse(model.From, out var source) && portfolio.Owns(source);
-            var hasTo = TransferEndpoint.TryParse(model.To, out var destination) && portfolio.Owns(destination);
+            var byCardNumber = model.DestinationMode == TransferDestination.CardNumber;
 
-            if (!hasFrom)
+            var hasSource = TransferEndpoint.TryParse(model.From, out var source) && portfolio.Owns(source);
+            if (!hasSource)
                 ModelState.AddModelError(nameof(model.From), "Choose a valid source.");
-            if (!hasTo)
-                ModelState.AddModelError(nameof(model.To), "Choose a valid destination.");
-            if (hasFrom && hasTo && source == destination)
-                ModelState.AddModelError(nameof(model.To), "Source and destination cannot be the same.");
+
+            var destination = default(TransferEndpoint);
+            if (!byCardNumber)
+            {
+                var hasDestination = TransferEndpoint.TryParse(model.To, out destination) && portfolio.Owns(destination);
+                if (!hasDestination)
+                    ModelState.AddModelError(nameof(model.To), "Choose a valid destination.");
+                else if (hasSource && source == destination)
+                    ModelState.AddModelError(nameof(model.To), "Source and destination cannot be the same.");
+            }
 
             if (!ModelState.IsValid)
                 return Redisplay(model, portfolio);
 
+            string? cardNumber = null;
+            if (byCardNumber)
+                CardNumberInput.TryParse(model.ToCardNumber, out cardNumber);
+
             var request = new TransferRequest(
                 FromAccountId: source.Kind == EndpointKind.Account ? source.Id : null,
-                ToAccountId: destination.Kind == EndpointKind.Account ? destination.Id : null,
+                ToAccountId: !byCardNumber && destination.Kind == EndpointKind.Account ? destination.Id : null,
                 FromCardId: source.Kind == EndpointKind.Card ? source.Id : null,
-                ToCardId: destination.Kind == EndpointKind.Card ? destination.Id : null,
+                ToCardId: !byCardNumber && destination.Kind == EndpointKind.Card ? destination.Id : null,
                 Amount: model.Amount!.Value,
                 Currency: portfolio.CurrencyOf(source)!.Value,
-                Description: string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim());
+                Description: string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim(),
+                ToCardNumber: cardNumber);
 
             try
             {
@@ -85,6 +96,11 @@ namespace BankingSystem.MVC.Controllers
             catch (ApiException ex) when (ex.IsBusinessRuleViolation)
             {
                 ModelState.AddApiErrors(ex);
+                return Redisplay(model, portfolio);
+            }
+            catch (ApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            {
+                ModelState.AddModelError(string.Empty, "Too many transfer attempts. Please wait a minute and try again.");
                 return Redisplay(model, portfolio);
             }
         }

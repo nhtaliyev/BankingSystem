@@ -1,45 +1,42 @@
-﻿@model List<BankingSystem.MVC.ViewModels.Transactions.TransactionViewModel>
+@model List<BankingSystem.MVC.ViewModels.Transactions.TransactionViewModel>
 @{
     ViewData["Title"] = "Transactions";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 mb-0">Transactions</h1>
-    <a asp-action="Create" class="btn btn-primary">New transfer</a>
+<div class="page-header">
+    <div>
+        <h1>Transactions</h1>
+        <p>Everything that moved in or out of your accounts and cards.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-send me-1"></i>New transfer</a>
 </div>
 
-@if (Model.Count == 0)
-{
-    <div class="alert alert-info">You have no transactions yet.</div>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Date</th>
-                    <th>Type</th>
-                    <th>From</th>
-                    <th>To</th>
-                    <th class="text-end">Amount</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var transaction in Model)
-                {
-                    <tr>
-                        <td><a asp-action="Details" asp-route-id="@transaction.Id">@transaction.CreatedAtDisplay</a></td>
-                        <td>@transaction.Type</td>
-                        <td>@transaction.FromLabel</td>
-                        <td>@transaction.ToLabel</td>
-                        <td class="text-end @transaction.AmountCssClass">@transaction.AmountDisplay @transaction.Currency</td>
-                        <td><partial name="_TransactionStatusBadge" model="transaction.Status" /></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-    <p class="text-muted small">Your most recent transactions are shown (up to 500).</p>
-}
+<div class="bank-panel">
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-receipt"></i>
+            You have no transactions yet.
+        </div>
+    }
+    else
+    {
+        <div class="tx-list">
+            @foreach (var transaction in Model)
+            {
+                <a class="tx-item" asp-action="Details" asp-route-id="@transaction.Id">
+                    <span class="tx-icon @transaction.IconCssClass"><i class="bi @transaction.IconName"></i></span>
+                    <span class="tx-body">
+                        <span class="tx-title">@transaction.Title</span>
+                        <span class="tx-sub">@transaction.Subtitle</span>
+                    </span>
+                    <span>
+                        <span class="tx-amount d-block @transaction.AmountCssClass">@transaction.AmountDisplay @transaction.Currency</span>
+                        <span class="d-block text-end"><partial name="_TransactionStatusBadge" model="transaction.Status" /></span>
+                    </span>
+                </a>
+            }
+        </div>
+        <p class="text-muted small mt-3 mb-0">Your most recent transactions are shown (up to 500).</p>
+    }
+</div>

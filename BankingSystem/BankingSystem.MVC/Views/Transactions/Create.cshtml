@@ -1,58 +1,116 @@
-﻿@model BankingSystem.MVC.ViewModels.Transactions.TransferViewModel
+@using BankingSystem.MVC.ViewModels.Transactions
+@model TransferViewModel
 @{
     ViewData["Title"] = "New transfer";
 }
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-8 col-lg-5">
-        <h1 class="h3 mb-2">New transfer</h1>
-        <p class="text-muted">Move money between your own accounts and cards. Both sides must use the same currency.</p>
+<div class="row justify-content-center">
+    <div class="col-lg-7 col-xl-6">
+        <div class="bank-panel">
+            <h1 class="mb-1">Send money</h1>
+            <p class="text-muted">Move money between your own accounts and cards, or pay any card by typing its number.</p>
 
-        @if (Model.Sources.Count == 0)
-        {
-            <div class="alert alert-info">You need at least one active account to make a transfer.</div>
-            <a asp-controller="Accounts" asp-action="Index" class="btn btn-outline-secondary">My accounts</a>
-        }
-        else
-        {
-            <form asp-action="Create" method="post">
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
-
-                <div class="mb-3">
-                    <label asp-for="From" class="form-label"></label>
-                    <select asp-for="From" asp-items="Model.Sources" class="form-select">
-                        <option value="">Select source</option>
-                    </select>
-                    <span asp-validation-for="From" class="text-danger"></span>
+            @if (Model.Sources.Count == 0)
+            {
+                <div class="empty-state">
+                    <i class="bi bi-wallet2"></i>
+                    You need at least one active account to make a transfer.
+                    <div class="mt-3"><a asp-controller="Accounts" asp-action="Index" class="btn btn-primary btn-sm">My accounts</a></div>
                 </div>
+            }
+            else
+            {
+                <form asp-action="Create" method="post" autocomplete="off">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-                <div class="mb-3">
-                    <label asp-for="To" class="form-label"></label>
-                    <select asp-for="To" asp-items="Model.Destinations" class="form-select">
-                        <option value="">Select destination</option>
-                    </select>
-                    <span asp-validation-for="To" class="text-danger"></span>
-                </div>
+                    <div class="mb-4">
+                        <label asp-for="From" class="form-label"></label>
+                        <select asp-for="From" asp-items="Model.Sources" class="form-select">
+                            <option value="">Select source</option>
+                        </select>
+                        <span asp-validation-for="From" class="text-danger small"></span>
+                    </div>
 
-                <div class="mb-3">
-                    <label asp-for="Amount" class="form-label"></label>
-                    <input asp-for="Amount" type="number" step="0.01" min="0.01" class="form-control" />
-                    <span asp-validation-for="Amount" class="text-danger"></span>
-                </div>
+                    <div class="mb-3">
+                        <div class="form-label">Send to</div>
+                        <div class="mode-switch">
+                            <div>
+                                <input type="radio" asp-for="DestinationMode" value="Own" id="mode-own" />
+                                <label for="mode-own"><i class="bi bi-wallet2"></i>My accounts &amp; cards</label>
+                            </div>
+                            <div>
+                                <input type="radio" asp-for="DestinationMode" value="CardNumber" id="mode-number" />
+                                <label for="mode-number"><i class="bi bi-credit-card-2-front"></i>A card number</label>
+                            </div>
+                        </div>
+                    </div>
 
-                <div class="mb-3">
-                    <label asp-for="Description" class="form-label"></label>
-                    <input asp-for="Description" class="form-control" maxlength="200" />
-                    <span asp-validation-for="Description" class="text-danger"></span>
-                </div>
+                    <div id="dest-own" class="mb-4">
+                        <label asp-for="To" class="form-label"></label>
+                        <select asp-for="To" asp-items="Model.Destinations" class="form-select">
+                            <option value="">Select destination</option>
+                        </select>
+                        <span asp-validation-for="To" class="text-danger small"></span>
+                    </div>
 
-                <button type="submit" class="btn btn-primary">Send</button>
-                <a asp-action="Index" class="btn btn-link">Cancel</a>
-            </form>
-        }
+                    <div id="dest-number" class="mb-4">
+                        <label asp-for="ToCardNumber" class="form-label"></label>
+                        <input asp-for="ToCardNumber" class="form-control font-monospace" inputmode="numeric"
+                               autocomplete="off" maxlength="23" placeholder="0000 0000 0000 0000" />
+                        <div class="form-text">The money goes to the card's balance. Both sides must use the same currency.</div>
+                        <span asp-validation-for="ToCardNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Amount" class="form-label"></label>
+                        <input asp-for="Amount" type="number" step="0.01" min="0.01" class="form-control" placeholder="0.00" />
+                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Description" class="form-label"></label>
+                        <input asp-for="Description" class="form-control" maxlength="200" placeholder="Optional" />
+                        <span asp-validation-for="Description" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i>Send</button>
+                        <a asp-action="Index" class="btn btn-light border">Cancel</a>
+                    </div>
+                </form>
+            }
+        </div>
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var ownBox = document.getElementById("dest-own");
+            var numberBox = document.getElementById("dest-number");
+            var numberInput = document.getElementById("ToCardNumber");
+            if (!ownBox || !numberBox) return;
+
+            // Show only the destination field that matches the chosen mode.
+            function syncMode() {
+                var checked = document.querySelector('input[name="DestinationMode"]:checked');
+                var byNumber = checked && checked.value === "CardNumber";
+                ownBox.hidden = byNumber;
+                numberBox.hidden = !byNumber;
+            }
+            document.querySelectorAll('input[name="DestinationMode"]').forEach(function (radio) {
+                radio.addEventListener("change", syncMode);
+            });
+            syncMode();
+
+            // Group the typed digits in fours: "4111111111111111" -> "4111 1111 1111 1111".
+            if (numberInput) {
+                numberInput.addEventListener("input", function () {
+                    var digits = numberInput.value.replace(/\D/g, "").slice(0, 19);
+                    numberInput.value = digits.replace(/(.{4})/g, "$1 ").trim();
+                });
+            }
+        })();
+    </script>
 }

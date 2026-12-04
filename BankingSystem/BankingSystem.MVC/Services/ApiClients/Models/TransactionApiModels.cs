@@ -9,7 +9,8 @@ namespace BankingSystem.MVC.Services.ApiClients.Models
         int? ToCardId,
         decimal Amount,
         Currency Currency,
-        string? Description);
+        string? Description,
+        string? ToCardNumber = null);
 
     public record TransactionResponse(
         int Id,

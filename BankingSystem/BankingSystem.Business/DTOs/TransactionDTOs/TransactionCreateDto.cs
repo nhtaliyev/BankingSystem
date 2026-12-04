@@ -1,4 +1,5 @@
 ﻿using BankingSystem.Business.DTOs.CardDTOs;
+using BankingSystem.Business.Helpers;
 using BankingSystem.Core.Enums;
 using FluentValidation;
 using System.ComponentModel.DataAnnotations;
@@ -12,8 +13,8 @@ namespace BankingSystem.Business.DTOs.TransactionDTOs
         int? ToCardId,
         decimal Amount,
         Currency? Currency,
-        //TransactionType Type,
-        string? Description
+        string? Description,
+        string? ToCardNumber = null
     );
 
     public class TransactionCreateDtoValidator : AbstractValidator<TransactionCreateDto>
@@ -28,14 +29,22 @@ namespace BankingSystem.Business.DTOs.TransactionDTOs
             RuleFor(x => x.Currency).NotNull().IsInEnum();
             RuleFor(x => x.Description).MaximumLength(200);
 
+            RuleFor(x => x.ToCardNumber)
+                .Must(number => CardNumberFormat.TryNormalize(number, out var digits) && CardNumberFormat.IsLuhnValid(digits))
+                .When(x => !string.IsNullOrWhiteSpace(x.ToCardNumber))
+                .WithMessage("Enter a valid card number.");
+
             RuleFor(x => x)
                 .Must(x => x.FromAccountId.HasValue ^ x.FromCardId.HasValue)
                 .WithMessage("Specify exactly one source: an account or a card.")
-                .Must(x => x.ToAccountId.HasValue ^ x.ToCardId.HasValue)
-                .WithMessage("Specify exactly one destination: an account or a card.")
+                .Must(x => (x.ToAccountId.HasValue ? 1 : 0)
+                         + (x.ToCardId.HasValue ? 1 : 0)
+                         + (string.IsNullOrWhiteSpace(x.ToCardNumber) ? 0 : 1) == 1)
+                .WithMessage("Specify exactly one destination: an account, a card or a card number.")
                 .Must(x => !(x.FromAccountId.HasValue && x.FromAccountId == x.ToAccountId)
                         && !(x.FromCardId.HasValue && x.FromCardId == x.ToCardId))
                 .WithMessage("Source and destination cannot be the same.");
         }
     }
+
 }

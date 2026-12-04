@@ -4,6 +4,7 @@ using BankingSystem.Business.DTOs.TransactionDTOs;
 using BankingSystem.Business.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BankingSystem.API.Controllers
 {
@@ -27,6 +28,7 @@ namespace BankingSystem.API.Controllers
         private string CallerId => _currentUser.UserId;
 
         [HttpPost("transfer")]
+        [EnableRateLimiting("transfer")]
         [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<TransactionGetDto>> Transfer(
             [FromBody] TransactionCreateDto dto, CancellationToken cancellationToken)

@@ -1,93 +1,81 @@
-﻿@model BankingSystem.MVC.ViewModels.Accounts.AccountViewModel
+@model BankingSystem.MVC.ViewModels.Accounts.AccountViewModel
 @{
     ViewData["Title"] = $"Account {Model.AccountNumber}";
 }
 
 <nav aria-label="breadcrumb">
-    <ol class="breadcrumb">
+    <ol class="breadcrumb small">
         <li class="breadcrumb-item"><a asp-action="Index">My accounts</a></li>
         <li class="breadcrumb-item active" aria-current="page">@Model.AccountNumber</li>
     </ol>
 </nav>
 
-<div class="card mb-4">
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-start">
-            <div>
-                <div class="text-muted small">Account number</div>
-                <h1 class="h4">@Model.AccountNumber</h1>
-            </div>
-            <partial name="_AccountStatusBadge" model="Model.Status" />
+<div class="balance-hero mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 position-relative" style="z-index: 1;">
+        <div>
+            <div class="eyebrow">@Model.Currency account</div>
+            <div class="font-monospace mt-1">@Model.AccountNumber</div>
+            <div class="amount mt-3">@Model.Balance.ToString("N2") <small>@Model.Currency</small></div>
         </div>
-
-        <div class="mt-3">
-            <div class="text-muted small">Balance</div>
-            <div class="display-6">@Model.Balance.ToString("N2") <span class="fs-5">@Model.Currency</span></div>
-        </div>
+        <partial name="_AccountStatusBadge" model="Model.Status" />
     </div>
 </div>
 
-<div class="d-flex gap-2 mb-5">
+<div class="d-flex flex-wrap gap-2 mb-4">
+    <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create"><i class="bi bi-send me-1"></i>Send money</a>
+
     @if (Model.CanFreeze)
     {
         <form asp-action="Freeze" asp-route-id="@Model.Id" method="post">
-            <button type="submit" class="btn btn-outline-primary">Freeze account</button>
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-snow me-1"></i>Freeze account</button>
         </form>
     }
     @if (Model.CanUnfreeze)
     {
         <form asp-action="Unfreeze" asp-route-id="@Model.Id" method="post">
-            <button type="submit" class="btn btn-outline-primary">Unfreeze account</button>
+            <button type="submit" class="btn btn-outline-primary"><i class="bi bi-sun me-1"></i>Unfreeze account</button>
         </form>
     }
     @if (Model.CanClose)
     {
         <form asp-action="Close" asp-route-id="@Model.Id" method="post"
               onsubmit="return confirm('Close this account? This cannot be undone.');">
-            <button type="submit" class="btn btn-outline-danger">Close account</button>
+            <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Close account</button>
         </form>
     }
 </div>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h2 class="h4 mb-0">Cards</h2>
+<div class="page-header">
+    <div><h2 class="mb-0">Cards</h2></div>
     @if (Model.CanAddCard)
     {
         <form asp-controller="Cards" asp-action="Create" method="post"
               onsubmit="return confirm('Issue a new card for this account? The bank sets its daily limit.');">
             <input type="hidden" name="accountId" value="@Model.Id" />
-            <button type="submit" class="btn btn-primary btn-sm">Issue new card</button>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Issue new card</button>
         </form>
     }
 </div>
 
 @if (Model.Cards.Count == 0)
 {
-    <div class="alert alert-info">This account has no cards yet.</div>
+    <div class="bank-panel">
+        <div class="empty-state">
+            <i class="bi bi-credit-card-2-front"></i>
+            This account has no cards yet.
+        </div>
+    </div>
 }
 else
 {
-    <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead>
-                <tr>
-                    <th>Card</th>
-                    <th>Expires</th>
-                    <th class="text-end">Daily limit</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var card in Model.Cards)
-                {
-                    <tr>
-                        <td><a asp-controller="Cards" asp-action="Details" asp-route-id="@card.Id" class="font-monospace">@card.MaskedNumber</a></td>
-                        <td>@card.ExpiryDisplay</td>
-                        <td class="text-end">@card.DailyLimit.ToString("N2")</td>
-                        <td><partial name="_CardStatusBadge" model="card.Status" /></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+    <div class="row g-4">
+        @foreach (var card in Model.Cards)
+        {
+            <div class="col-md-6 col-xl-4">
+                <a asp-controller="Cards" asp-action="Details" asp-route-id="@card.Id" class="d-block text-decoration-none">
+                    <partial name="_CreditCard" model="card" />
+                </a>
+            </div>
+        }
     </div>
 }

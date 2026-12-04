@@ -37,5 +37,32 @@ namespace BankingSystem.MVC.ViewModels.Transactions
             TransactionDirection.Outgoing => "text-danger",
             _ => string.Empty
         };
+
+        public string Title => Type == TransactionType.Deposit
+            ? "Deposit"
+            : Direction switch
+            {
+                TransactionDirection.Outgoing => $"To {ToLabel}",
+                TransactionDirection.Incoming => $"From {FromLabel}",
+                _ => "Between your own accounts"
+            };
+
+        public string Subtitle => string.IsNullOrWhiteSpace(Description)
+            ? CreatedAtDisplay
+            : $"{Description} - {CreatedAtDisplay}";
+
+        public string IconName => Direction switch
+        {
+            TransactionDirection.Incoming => "bi-arrow-down-left",
+            TransactionDirection.Outgoing => "bi-arrow-up-right",
+            _ => "bi-arrow-left-right"
+        };
+
+        public string IconCssClass => Direction switch
+        {
+            TransactionDirection.Incoming => "tx-icon--in",
+            TransactionDirection.Outgoing => "tx-icon--out",
+            _ => "tx-icon--internal"
+        };
     }
 }
