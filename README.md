@@ -1,1 +1,287 @@
-# BankingSystem
+# Banking System
+
+A small but complete retail-banking application: customers open accounts in several currencies, issue cards and send money; administrators manage customers, cards and the bank's money flow.
+
+It is built as a **layered .NET 10 solution**: a REST API that owns all banking logic and data, and an ASP.NET Core MVC website that is a pure client of that API.
+
+<!-- Add screenshots here once you have them, for example:
+![Overview](docs/screenshots/overview.png)
+![Transfer](docs/screenshots/transfer.png)
+![Admin dashboard](docs/screenshots/admin-dashboard.png)
+-->
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Getting started](#getting-started)
+- [Configuration reference](#configuration-reference)
+- [Using the application](#using-the-application)
+- [API overview](#api-overview)
+- [Security design](#security-design)
+- [Business rules](#business-rules)
+- [Project structure](#project-structure)
+- [Known limitations and roadmap](#known-limitations-and-roadmap)
+- [Credits](#credits)
+
+## Features
+
+**Customers**
+
+- Register, log in (with account lockout), log out; secure sessions with automatic token refresh
+- Open accounts in **AZN, USD or EUR**; freeze, unfreeze and close them
+- Issue cards on an account; freeze, unfreeze and close them
+- Reveal a card number on demand (one-time view, hidden again after 30 seconds)
+- Send money between your own accounts and cards, or **pay any card by typing its number**
+- Transaction history and receipts
+
+**Administrators**
+
+- Dashboard with totals and the latest transactions
+- Customers: list, roles, deactivate
+- Accounts: block and unblock, deposit money (the only way money enters the bank)
+- Cards: bank-wide list with status filter, block and unblock, **set the daily limit**
+- Transactions: bank-wide list filtered by type and status
+
+**Bank policy, not customer choice**
+
+- The daily card limit is decided by the bank (`Cards:DefaultDailyLimit`) and only an administrator can change it afterwards.
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Runtime | .NET 10 |
+| API | ASP.NET Core Web API, OpenAPI + Swagger UI (Development only) |
+| Website | ASP.NET Core MVC (Razor, Areas), Bootstrap 5, Bootstrap Icons |
+| Data | Entity Framework Core 10, PostgreSQL (Npgsql), migrations |
+| Identity | ASP.NET Core Identity, JWT bearer access tokens + rotating refresh tokens |
+| Mapping and validation | AutoMapper, FluentValidation |
+| Logging | Serilog (console and daily rolling files in `logs/`) |
+| Packaging | Docker and Docker Compose (API + PostgreSQL) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["Browser"] -->|HTTPS + auth cookie| MVC["BankingSystem.MVC<br/>ASP.NET Core MVC"]
+    MVC -->|"JSON + Bearer JWT"| API["BankingSystem.API<br/>controllers, middleware"]
+    API --> Business["BankingSystem.Business<br/>services, DTOs, validators"]
+    Business --> Data["BankingSystem.Data<br/>EF Core, repositories"]
+    Data --> DB[("PostgreSQL")]
+    Business -.-> Core["BankingSystem.Core<br/>entities, enums, interfaces"]
+    Data -.-> Core
+```
+
+| Project | Responsibility |
+|---|---|
+| `BankingSystem.Core` | Entities, enums and repository interfaces. No dependencies on other projects. |
+| `BankingSystem.Data` | `DbContext`, EF configuration, repositories, migrations. |
+| `BankingSystem.Business` | All banking rules: services, DTOs, FluentValidation validators, AutoMapper profiles, custom exceptions, card encryption. |
+| `BankingSystem.API` | HTTP surface: controllers, JWT authentication, rate limiting, global exception handling (RFC 7807 problem details), startup migration and seeding. |
+| `BankingSystem.MVC` | The website. It has **no database access and no reference to the other projects**: it only calls the API over HTTP with typed clients. |
+
+Every request follows the same path: **controller → service → repository → database**. The services validate, apply the rules and throw typed exceptions; one middleware turns those into consistent HTTP error responses.
+
+## Getting started
+
+### Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (easiest way to get PostgreSQL), or your own PostgreSQL 16 server
+- A trusted development certificate: `dotnet dev-certs https --trust`
+
+```bash
+git clone https://github.com/nhtaliyev/BankingSystem.git
+cd BankingSystem/BankingSystem        # the folder that contains BankingSystem.slnx
+```
+
+### 1. Create your secrets
+
+The application refuses to start without its keys, and none are stored in the repository. Generate them once.
+
+**Linux, macOS or Git Bash**
+
+```bash
+openssl rand -base64 32      # run it twice: CARD_HASH_KEY and CARD_ENCRYPTION_KEY (they must differ)
+openssl rand -base64 48      # JWT_KEY
+```
+
+**PowerShell 7**
+
+```powershell
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))   # twice
+[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))   # JWT
+```
+
+Copy `.env.example` to `.env` (the `.env` file is git-ignored) and fill it in:
+
+```bash
+cp .env.example .env
+```
+
+### 2a. Run with Docker (API + database)
+
+```bash
+docker compose up --build
+```
+
+- API: <http://localhost:8080> · Swagger UI: <http://localhost:8080/swagger>
+- PostgreSQL is published on `localhost:5433`
+- Database migrations are applied automatically and the admin account from `.env` is created on first start.
+
+Then start the website against that API:
+
+```bash
+# Linux / macOS / Git Bash
+Api__BaseUrl=http://localhost:8080/ dotnet run --project BankingSystem.MVC --launch-profile https
+```
+
+```powershell
+# PowerShell
+$env:Api__BaseUrl = "http://localhost:8080/"
+dotnet run --project BankingSystem.MVC --launch-profile https
+```
+
+Open <https://localhost:7088>.
+
+### 2b. Run everything locally
+
+Start only the database from Docker, then run the API and the website from the SDK.
+
+```bash
+docker compose up db -d
+```
+
+Store the API's settings in [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets) (they stay outside the repository):
+
+```bash
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5433;Database=BankingSystem;Username=postgres;Password=<DB_PASSWORD>" --project BankingSystem.API
+dotnet user-secrets set "JWT:secretKey" "<JWT_KEY>" --project BankingSystem.API
+dotnet user-secrets set "JWT:issuer" "BankingSystem" --project BankingSystem.API
+dotnet user-secrets set "JWT:audience" "BankingSystem" --project BankingSystem.API
+dotnet user-secrets set "CardEncryption:HashKey" "<CARD_HASH_KEY>" --project BankingSystem.API
+dotnet user-secrets set "CardEncryption:EncryptionKey" "<CARD_ENCRYPTION_KEY>" --project BankingSystem.API
+dotnet user-secrets set "Database:MigrateOnStartup" "true" --project BankingSystem.API
+dotnet user-secrets set "Seed:AdminEmail" "<ADMIN_EMAIL>" --project BankingSystem.API
+dotnet user-secrets set "Seed:AdminPassword" "<ADMIN_PASSWORD>" --project BankingSystem.API
+```
+
+Run both projects (two terminals):
+
+```bash
+dotnet run --project BankingSystem.API --launch-profile https   # https://localhost:7139  (Swagger at /swagger)
+dotnet run --project BankingSystem.MVC --launch-profile https   # https://localhost:7088
+```
+
+> **Use the `https` launch profile for the website.** Its login cookie is `Secure`, so over plain `http://localhost:5063` you could log in and still appear logged out.
+
+## Configuration reference
+
+| Setting | Used by | Meaning |
+|---|---|---|
+| `ConnectionStrings:DefaultConnection` | API | PostgreSQL connection string |
+| `JWT:secretKey` | API | JWT signing key, at least 32 bytes |
+| `JWT:issuer`, `JWT:audience` | API | Token issuer and audience |
+| `CardEncryption:EncryptionKey` | API | Base64, exactly 32 bytes (AES-256) |
+| `CardEncryption:HashKey` | API | Base64, at least 32 bytes, **different** from the encryption key |
+| `Cards:DefaultDailyLimit` | API | Daily limit given to every new card (`appsettings.json`, default 1000) |
+| `Database:MigrateOnStartup` | API | `true` applies pending EF migrations at startup |
+| `Seed:AdminEmail`, `Seed:AdminPassword`, `Seed:AdminFullName` | API | Creates the first administrator if it does not exist yet |
+| `Cors:AllowedOrigins` | API | Only needed if a browser frontend calls the API directly |
+| `Api:BaseUrl` | MVC | Address of the API (`appsettings.json`, default `https://localhost:7139/`) |
+
+Environment variables use `__` instead of `:` (for example `CardEncryption__HashKey`).
+
+> **Changing the card keys later makes existing cards unreadable** (they are encrypted and looked up with these keys). Reset the database if you rotate them during development.
+
+## Using the application
+
+**First run**
+
+1. Log in with the admin e-mail and password you configured, then open the **Admin** area from the user menu (or go to `/Admin`).
+2. Register a customer account in another browser or a private window. The password must have 10 or more characters, with upper and lower case letters, a digit, a symbol and at least 4 different characters.
+3. As the customer: open an account and issue a card.
+4. As the admin: open the customer (Admin → Customers), and **deposit** money into the account.
+5. As the customer: send money to your own card, then to another customer's card by number (reveal the card first to read its number).
+
+Generated card numbers start with `9999` and pass the Luhn check, so they can never collide with real cards.
+
+## API overview
+
+Interactive documentation: Swagger UI at `/swagger` (Development environment). Click **Authorize** and paste the `accessToken` returned by `POST /api/auth/login`.
+
+| Area | Endpoints |
+|---|---|
+| **Auth** `/api/auth` | `POST register` · `login` · `refresh` · `logout` · `change-password` · `forgot-password` · `reset-password` · `confirm-email` |
+| **Users** `/api/users` | `GET` list (admin, paged) · `GET me` · `GET {id}` · `PUT {id}` · `GET {id}/roles` · `POST {id}/deactivate` (admin) · `POST {id}/roles/{role}` (admin) |
+| **Accounts** `/api/accounts` | `POST` · `GET my` · `GET {id}` · `GET user/{userId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/block` · `unblock` (admin) |
+| **Cards** `/api/cards` | `POST` · `GET {id}` · `GET account/{accountId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/reveal` · `GET` all (admin, paged, `?status=`) · `PUT {id}` daily limit (admin) · `POST {id}/block` · `unblock` (admin) |
+| **Transactions** `/api/transactions` | `POST transfer` · `GET` mine · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` (admin) |
+
+Errors are returned as RFC 7807 problem details (validation failures include a field-to-messages dictionary). Money is always `decimal` with at most two decimal places.
+
+## Security design
+
+| Concern | What the project does |
+|---|---|
+| Passwords | ASP.NET Identity, minimum 10 characters with complexity rules; lockout for 15 minutes after 5 failed attempts |
+| Sessions | JWT access token (30 min) plus refresh token (7 days) that rotates on every refresh. The MVC keeps both inside an encrypted, `HttpOnly`, `Secure`, `SameSite=Strict` cookie, never in JavaScript-readable storage |
+| Card numbers | Encrypted with **AES-256-GCM** (versioned payload). Only the last four digits are stored in clear. A keyed **HMAC-SHA256** hash allows looking a card up by its number without decrypting anything |
+| Revealing a card | `POST` only, rate limited to 5 per minute per user, response is never cached, and the page hides the number again after 30 seconds |
+| Paying by card number | Format and Luhn check first; an unknown number returns the same error as any card that cannot receive money, so numbers cannot be probed; limited to 10 transfers per minute per user |
+| Authorization | Role-based. Admin endpoints are protected in the controller **and** again in the service. Users can only see their own accounts, cards and transactions |
+| Money integrity | PostgreSQL row versions (optimistic concurrency) protect balances; a conflicting change returns 409 instead of silently overwriting |
+| Web hardening | Anti-forgery tokens required on every POST, state changes are never GET, local-only return URLs, no-store caching for authenticated pages |
+| Abuse protection | Global, login and sensitive-action rate limits |
+| Secrets | None in the repository; user secrets locally, `.env` and environment variables in Docker |
+| Observability | Structured Serilog logs; admin deposits and access-denied events are logged with the acting user |
+
+## Business rules
+
+- A transfer needs exactly one source (account or card) and exactly one destination (account, card, or card number); source and destination cannot be the same.
+- Source and destination must use the **same currency**. The source must have enough funds.
+- When the source is a card, the sum of its transfers for the current UTC day cannot exceed its daily limit.
+- Frozen, blocked, closed or expired accounts and cards can neither send nor receive money.
+- An account or card can only be closed with a **zero balance**.
+- Only an administrator can deposit money, block or unblock accounts and cards, and change a card's daily limit.
+- Cards are valid for 4 years from issue.
+
+## Project structure
+
+```text
+BankingSystem/
+├─ BankingSystem.Core/        entities, enums, repository interfaces
+├─ BankingSystem.Data/        DbContext, repositories, EF migrations
+├─ BankingSystem.Business/    services, DTOs, validators, mapping, exceptions, card encryption
+├─ BankingSystem.API/         controllers, middleware, startup, Swagger
+├─ BankingSystem.MVC/
+│  ├─ Controllers/            customer pages
+│  ├─ Areas/Admin/            administrator pages (separate layout)
+│  ├─ Services/ApiClients/    typed HTTP clients, token handler, error mapping
+│  ├─ ViewModels/, Views/     page models and Razor views
+│  └─ wwwroot/                styles and scripts
+├─ docker-compose.yml         API + PostgreSQL
+├─ Dockerfile                 API image
+└─ .env.example               template for local secrets
+```
+
+## Known limitations and roadmap
+
+- **No e-mail delivery yet.** Password reset and e-mail confirmation tokens are generated but never sent.
+- **No automated tests yet.** The transaction rules (limits, currency, concurrency) are the first candidates.
+- Money can only enter the bank through an administrator deposit (there is no external payment provider).
+- Transfers to other people use a card number; paying an account number is planned.
+- Admin actions are recorded in logs, not in an audit table, and an administrator cannot yet reactivate a user or remove a role.
+- Transfers have no idempotency key, so a retried network request could be sent twice.
+- Transaction history shows the 500 most recent items and is not paged for customers.
+- Behind the website, the API's per-address rate limits see the website's address; forward the client address before deploying publicly.
+- Icons and fonts load from public CDNs; self-host them for production.
+
+## Credits
+
+- Admin interface based on the **Dashmin** template by [HTML Codex](https://htmlcodex.com), distributed by [ThemeWagon](https://themewagon.com), licensed under CC BY 4.0. The attribution link in the admin footer must stay.
+- [Bootstrap](https://getbootstrap.com) and [Bootstrap Icons](https://icons.getbootstrap.com).
+
+Built by Nihat Aliyev ([@nhtaliyev](https://github.com/nhtaliyev)) as a learning project.

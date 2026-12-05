@@ -97,12 +97,12 @@ namespace BankingSystem.API
                             Window = TimeSpan.FromMinutes(1)
                         }));
 
-                    options.AddPolicy("sensitive", context =>
+                    options.AddPolicy("transfer", context =>
                         RateLimitPartition.GetFixedWindowLimiter(
                             context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientKey(context),
                             _ => new FixedWindowRateLimiterOptions
                             {
-                                PermitLimit = 5,
+                                PermitLimit = 10,
                                 Window = TimeSpan.FromMinutes(1)
                             }));
 
