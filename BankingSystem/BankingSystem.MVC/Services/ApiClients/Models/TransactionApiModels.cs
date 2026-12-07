@@ -10,7 +10,8 @@ namespace BankingSystem.MVC.Services.ApiClients.Models
         decimal Amount,
         Currency Currency,
         string? Description,
-        string? ToCardNumber = null);
+        string? ToCardNumber = null,
+        string? ToAccountNumber = null);
 
     public record TransactionResponse(
         int Id,

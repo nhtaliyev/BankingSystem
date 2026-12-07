@@ -74,7 +74,7 @@ namespace BankingSystem.Data.Migrations
 
                     b.HasIndex("AppUserId");
 
-                    b.ToTable("Accounts");
+                    b.ToTable("Accounts", (string)null);
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.AppUser", b =>
@@ -218,7 +218,7 @@ namespace BankingSystem.Data.Migrations
                     b.HasIndex("CardNumberHash")
                         .IsUnique();
 
-                    b.ToTable("Cards");
+                    b.ToTable("Cards", (string)null);
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.Transaction", b =>
@@ -282,7 +282,7 @@ namespace BankingSystem.Data.Migrations
 
                     b.HasIndex("ToCardId");
 
-                    b.ToTable("Transactions", t =>
+                    b.ToTable("Transactions", null, t =>
                         {
                             t.HasCheckConstraint("CK_Transaction_FromSide", "(\"FromAccountId\" IS NULL OR \"FromCardId\" IS NULL)");
 

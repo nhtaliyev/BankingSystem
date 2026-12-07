@@ -1,4 +1,5 @@
-﻿using BankingSystem.MVC.Enums;
+﻿using BankingSystem.MVC.Constants;
+using BankingSystem.MVC.Enums;
 
 namespace BankingSystem.MVC.ViewModels.Admin
 {
@@ -12,7 +13,20 @@ namespace BankingSystem.MVC.ViewModels.Admin
 
         public List<string> Roles { get; set; } = [];
 
-        public List<string> AssignableRoles { get; set; } = [];
+        public bool IsDeactivated { get; set; }
+
+        public bool IsSelf { get; set; }
+        public bool ViewerIsSuperAdmin { get; set; }
+
+        public bool IsAdmin => Roles.Contains(RoleNames.Admin);
+        public bool IsSuperAdmin => Roles.Contains(RoleNames.SuperAdmin);
+
+        public bool CanManage => !IsSelf && !IsSuperAdmin && (!IsAdmin || ViewerIsSuperAdmin);
+        public bool CanDeactivate => CanManage && !IsDeactivated;
+        public bool CanReactivate => CanManage && IsDeactivated;
+
+        public bool CanGrantAdmin => ViewerIsSuperAdmin && !IsSelf && !IsSuperAdmin && !IsAdmin;
+        public bool CanRevokeAdmin => ViewerIsSuperAdmin && !IsSelf && !IsSuperAdmin && IsAdmin;
 
         public List<AdminAccountViewModel> Accounts { get; set; } = [];
 

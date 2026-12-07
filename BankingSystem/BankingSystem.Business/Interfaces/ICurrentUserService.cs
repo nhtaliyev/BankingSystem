@@ -5,5 +5,7 @@
         string UserId { get; }
 
         bool IsAdmin { get; }
+
+        bool IsSuperAdmin { get; }
     }
 }

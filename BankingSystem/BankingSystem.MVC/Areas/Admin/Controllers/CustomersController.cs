@@ -3,7 +3,9 @@ using BankingSystem.MVC.Mapping;
 using BankingSystem.MVC.PaginatedLists;
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.ViewModels.Admin;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace BankingSystem.MVC.Areas.Admin.Controllers
 {
@@ -33,7 +35,6 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
         [HttpGet]
         public async Task<IActionResult> Details(string id, CancellationToken cancellationToken)
         {
-            // Sequential calls on purpose (a parallel burst could race on the token refresh).
             var user = await _adminApi.GetUserAsync(id, cancellationToken);
             var roles = await _adminApi.GetUserRolesAsync(id, cancellationToken);
             var accounts = await _adminApi.GetAccountsOfUserAsync(id, cancellationToken);
@@ -71,7 +72,9 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
                 PhoneNumber = user.PhoneNumber,
                 Birthday = user.Birthday,
                 Roles = roles.ToList(),
-                AssignableRoles = RoleNames.All.Except(roles).ToList(),
+                IsDeactivated = user.IsDeactivated,
+                IsSelf = user.AppUserId == User.FindFirstValue(ClaimTypes.NameIdentifier),
+                ViewerIsSuperAdmin = User.IsInRole(RoleNames.SuperAdmin),
                 Accounts = accountModels
             });
         }
@@ -81,16 +84,18 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
             ExecuteAsync(returnUrl, () => _adminApi.DeactivateUserAsync(id, cancellationToken), "The customer has been deactivated.");
 
         [HttpPost]
-        public Task<IActionResult> AssignRole(string id, string role, string? returnUrl, CancellationToken cancellationToken)
-        {
-            if (!RoleNames.All.Contains(role))
-            {
-                TempData["ErrorMessage"] = "Unknown role.";
-                return Task.FromResult<IActionResult>(
-                    Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction(nameof(Index)));
-            }
+        public Task<IActionResult> Reactivate(string id, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(returnUrl, () => _adminApi.ReactivateUserAsync(id, cancellationToken), "The customer has been reactivated.");
 
-            return ExecuteAsync(returnUrl, () => _adminApi.AssignRoleAsync(id, role, cancellationToken), $"Role '{role}' has been assigned.");
-        }
+        [HttpPost]
+        [Authorize(Roles = RoleNames.SuperAdmin)]
+        public Task<IActionResult> MakeAdmin(string id, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(returnUrl, () => _adminApi.AssignRoleAsync(id, RoleNames.Admin, cancellationToken), "The customer is now an administrator.");
+
+        [HttpPost]
+        [Authorize(Roles = RoleNames.SuperAdmin)]
+        public Task<IActionResult> RemoveAdmin(string id, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(returnUrl, () => _adminApi.RemoveRoleAsync(id, RoleNames.Admin, cancellationToken),
+                "The Admin role has been removed. It takes effect within 30 minutes at most, when the user's session is renewed.");
     }
 }

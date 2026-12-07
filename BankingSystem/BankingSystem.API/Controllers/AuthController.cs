@@ -1,4 +1,5 @@
-﻿using BankingSystem.Business.DTOs.AuthDTOs;
+﻿using BankingSystem.API.RateLimiting;
+using BankingSystem.Business.DTOs.AuthDTOs;
 using BankingSystem.Business.DTOs.TokenDtos;
 using BankingSystem.Business.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -11,7 +12,7 @@ namespace BankingSystem.API.Controllers
     [ApiController]
     [Route("api/auth")]
     [Authorize]
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [Produces("application/json")]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status429TooManyRequests)]

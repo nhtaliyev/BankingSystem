@@ -1,6 +1,8 @@
 ﻿using AutoMapper;
 using BankingSystem.Business.DTOs.AccountDTOs;
+using BankingSystem.Business.BankPolicies;
 using BankingSystem.Business.Exceptions;
+using BankingSystem.Business.Helpers;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Core.Enums;
 using BankingSystem.Core.Models;
@@ -13,7 +15,7 @@ namespace BankingSystem.Business.Implementations
 {
     public class AccountService : IAccountService
     {
-        private const int AccountNumberLength = 10;
+        private const int AccountNumberLength = AccountNumberFormat.Length;
         private const int MaxAccountNumberAttempts = 5;
 
         private readonly IAccountRepository _accountRepository;
@@ -44,6 +46,17 @@ namespace BankingSystem.Business.Implementations
             var ownerUserId = _currentUser.UserId;
             var now = UtcNow;
 
+            var openAccounts = await _accountRepository
+                .GetByExpression(asNoTracking: true, expression: a => a.AppUserId == ownerUserId && a.Status != AccountStatus.Closed)
+                .CountAsync(cancellationToken);
+
+            if (openAccounts >= BankLimits.MaxOpenAccountsPerUser)
+            {
+                _logger.LogWarning("User {OwnerUserId} tried to open more than {Max} accounts", ownerUserId, BankLimits.MaxOpenAccountsPerUser);
+                throw new BusinessValidationException(
+                    $"You can have at most {BankLimits.MaxOpenAccountsPerUser} open accounts. Close an account you no longer use to open a new one.");
+            }
+
             var account = _mapper.Map<Account>(dto);
             account.AppUserId = ownerUserId;
             account.AccountNumber = await GenerateUniqueAccountNumberAsync(cancellationToken);
@@ -53,7 +66,7 @@ namespace BankingSystem.Business.Implementations
             account.UpdatedTime = now;
 
             await _accountRepository.AddAsync(account, cancellationToken);
-            await _accountRepository.CommitAsync(cancellationToken); 
+            await _accountRepository.CommitAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Account {AccountId} ({Currency}) opened for user {OwnerUserId}",
@@ -164,7 +177,7 @@ namespace BankingSystem.Business.Implementations
             await ChangeStatusAsync(account, AccountStatus.Closed, cancellationToken);
         }
 
-       
+
         private async Task<Account> LoadAccountAsync(int id, bool track, CancellationToken cancellationToken)
         {
             var account = await _accountRepository

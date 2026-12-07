@@ -2,6 +2,7 @@ using BankingSystem.API.Extensions;
 using BankingSystem.API.Filters;
 using BankingSystem.API.Middlewares;
 using BankingSystem.API.OpenApi;
+using BankingSystem.API.RateLimiting;
 using BankingSystem.API.Services;
 using BankingSystem.Business;
 using BankingSystem.Business.BankPolicies;
@@ -79,44 +80,7 @@ namespace BankingSystem.API
                     .ValidateDataAnnotations()
                     .ValidateOnStart();
 
-                builder.Services.AddRateLimiter(options =>
-                {
-                    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-
-                    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                        RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 100,
-                            Window = TimeSpan.FromMinutes(1)
-                        }));
-
-                    options.AddPolicy("auth", context =>
-                        RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 10,
-                            Window = TimeSpan.FromMinutes(1)
-                        }));
-
-                    options.AddPolicy("transfer", context =>
-                        RateLimitPartition.GetFixedWindowLimiter(
-                            context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientKey(context),
-                            _ => new FixedWindowRateLimiterOptions
-                            {
-                                PermitLimit = 10,
-                                Window = TimeSpan.FromMinutes(1)
-                            }));
-
-                    options.OnRejected = (context, _) =>
-                    {
-                        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
-                        logger.LogWarning("Rate limit exceeded for {Method} {Path} from {RemoteIp}",
-                            context.HttpContext.Request.Method,
-                            context.HttpContext.Request.Path,
-                            context.HttpContext.Connection.RemoteIpAddress);
-
-                        return ValueTask.CompletedTask;
-                    };
-                });
+                builder.Services.AddBankRateLimiting();
 
                 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
                 if (string.IsNullOrWhiteSpace(connectionString))

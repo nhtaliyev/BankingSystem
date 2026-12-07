@@ -53,14 +53,15 @@ namespace BankingSystem.MVC.Controllers
         {
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 
-            var byCardNumber = model.DestinationMode == TransferDestination.CardNumber;
+            var mode = model.DestinationMode;
+            var byTypedNumber = mode != TransferDestination.Own;
 
             var hasSource = TransferEndpoint.TryParse(model.From, out var source) && portfolio.Owns(source);
             if (!hasSource)
                 ModelState.AddModelError(nameof(model.From), "Choose a valid source.");
 
             var destination = default(TransferEndpoint);
-            if (!byCardNumber)
+            if (!byTypedNumber)
             {
                 var hasDestination = TransferEndpoint.TryParse(model.To, out destination) && portfolio.Owns(destination);
                 if (!hasDestination)
@@ -73,18 +74,22 @@ namespace BankingSystem.MVC.Controllers
                 return Redisplay(model, portfolio);
 
             string? cardNumber = null;
-            if (byCardNumber)
+            string? accountNumber = null;
+            if (mode == TransferDestination.CardNumber)
                 CardNumberInput.TryParse(model.ToCardNumber, out cardNumber);
+            else if (mode == TransferDestination.AccountNumber)
+                AccountNumberInput.TryParse(model.ToAccountNumber, out accountNumber);
 
             var request = new TransferRequest(
                 FromAccountId: source.Kind == EndpointKind.Account ? source.Id : null,
-                ToAccountId: !byCardNumber && destination.Kind == EndpointKind.Account ? destination.Id : null,
+                ToAccountId: !byTypedNumber && destination.Kind == EndpointKind.Account ? destination.Id : null,
                 FromCardId: source.Kind == EndpointKind.Card ? source.Id : null,
-                ToCardId: !byCardNumber && destination.Kind == EndpointKind.Card ? destination.Id : null,
+                ToCardId: !byTypedNumber && destination.Kind == EndpointKind.Card ? destination.Id : null,
                 Amount: model.Amount!.Value,
                 Currency: portfolio.CurrencyOf(source)!.Value,
                 Description: string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim(),
-                ToCardNumber: cardNumber);
+                ToCardNumber: cardNumber,
+                ToAccountNumber: accountNumber);
 
             try
             {

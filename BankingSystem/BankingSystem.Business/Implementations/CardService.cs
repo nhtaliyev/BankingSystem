@@ -60,6 +60,19 @@ namespace BankingSystem.Business.Implementations
             EnsureCanAccessAccount(account);
             EnsureAccountIsActive(account);
 
+            // An account can only have so many live cards. Closed and expired cards do not count.
+            var utcNow = UtcNow;
+            var activeCards = await _cardRepository
+                .GetByExpression(asNoTracking: true, expression: c => c.AccountId == account.Id
+                    && c.Status != CardStatus.Closed
+                    && c.Status != CardStatus.Expired
+                    && c.ExpiryDate > utcNow)
+                .CountAsync(cancellationToken);
+
+            if (activeCards >= BankLimits.MaxActiveCardsPerAccount)
+                throw new BusinessValidationException(
+                    $"An account can have at most {BankLimits.MaxActiveCardsPerAccount} active cards. Close a card you no longer use to issue a new one.");
+
             var (last4, hash, encrypted) = await GenerateUniqueCardNumberAsync(cancellationToken);
             var now = UtcNow;
 
@@ -71,7 +84,7 @@ namespace BankingSystem.Business.Implementations
             card.ExpiryDate = now.AddYears(4);
             card.Status = CardStatus.Active;
             card.Balance = 0m;
-            card.DailyLimit = _cardLimits.DefaultDailyLimit; 
+            card.DailyLimit = _cardLimits.DefaultDailyLimit;
             card.CreatedTime = now;
             card.UpdatedTime = now;
 

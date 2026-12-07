@@ -42,6 +42,7 @@ namespace BankingSystem.MVC
             builder.Services.AddHttpClient(TokenHandler.RawClientName, ApiClientRegistration.ConfigureClient);
 
             builder.Services.AddApiClient<IAuthApi, AuthApi>();
+            builder.Services.AddApiClient<IProfileApi, ProfileApi>();
             builder.Services.AddApiClient<IAdminApi, AdminApi>();
             builder.Services.AddApiClient<IAccountsApi, AccountsApi>();
             builder.Services.AddApiClient<ICardsApi, CardsApi>();
@@ -70,6 +71,7 @@ namespace BankingSystem.MVC
             }
 
             app.UseHttpsRedirection();
+            app.UseBankSecurityHeaders(app.Environment.IsDevelopment());
 
             var enUs = new CultureInfo("en-US");
             app.UseRequestLocalization(new RequestLocalizationOptions

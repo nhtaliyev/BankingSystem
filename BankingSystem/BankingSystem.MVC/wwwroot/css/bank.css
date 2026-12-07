@@ -500,16 +500,17 @@ a.tx-item:hover {
         font-weight: 500;
     }
 
-    .detail-list dd {
-        margin: 0;
-        font-weight: 600;
-        text-align: right;
-    }
+\1
+overflow-wrap: anywhere;
+margin: 0;
+font-weight: 600;
+text-align: right;
+}
 
 /* ---------- Transfer form ---------- */
 .mode-switch {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: .75rem;
 }
 

@@ -1,4 +1,5 @@
-﻿using BankingSystem.Core.Enums;
+﻿using BankingSystem.API.RateLimiting;
+using BankingSystem.Core.Enums;
 using BankingSystem.Business.PaginatedLists;
 using BankingSystem.Business.DTOs.TransactionDTOs;
 using BankingSystem.Business.Interfaces;
@@ -28,7 +29,7 @@ namespace BankingSystem.API.Controllers
         private string CallerId => _currentUser.UserId;
 
         [HttpPost("transfer")]
-        [EnableRateLimiting("transfer")]
+        [EnableRateLimiting(RateLimitPolicies.Transfer)]
         [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<TransactionGetDto>> Transfer(
             [FromBody] TransactionCreateDto dto, CancellationToken cancellationToken)

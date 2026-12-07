@@ -23,6 +23,7 @@
                             <th scope="col">Name</th>
                             <th scope="col">Email</th>
                             <th scope="col">Phone</th>
+                            <th scope="col">Status</th>
                             <th scope="col"></th>
                         </tr>
                     </thead>
@@ -33,6 +34,16 @@
                                 <td>@customer.FullName</td>
                                 <td>@customer.Email</td>
                                 <td>@customer.PhoneNumber</td>
+                                <td>
+                                    @if (customer.IsDeactivated)
+                                    {
+                                        <span class="badge bg-danger">Deactivated</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                </td>
                                 <td class="text-end">
                                     <a asp-action="Details" asp-route-id="@customer.Id" class="btn btn-sm btn-primary">Manage</a>
                                 </td>

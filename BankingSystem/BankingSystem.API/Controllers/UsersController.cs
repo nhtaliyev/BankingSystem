@@ -1,4 +1,5 @@
-﻿using BankingSystem.Business.DTOs.UserDTOs;
+﻿using BankingSystem.Business.BankPolicies;
+using BankingSystem.Business.DTOs.UserDTOs;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Business.PaginatedLists;
 using Microsoft.AspNetCore.Authorization;
@@ -68,7 +69,7 @@ namespace BankingSystem.API.Controllers
         }
 
         [HttpPost("{id}/deactivate")]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = RoleNames.Admin)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -78,14 +79,38 @@ namespace BankingSystem.API.Controllers
             return NoContent();
         }
 
+        [HttpPost("{id}/reactivate")]
+        [Authorize(Roles = RoleNames.Admin)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> Reactivate(string id, CancellationToken cancellationToken)
+        {
+            await _userService.ReactivateUserAsync(id, cancellationToken);
+            return NoContent();
+        }
+
+        // Only a SuperAdmin decides who is an admin.
         [HttpPost("{id}/roles/{role}")]
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = RoleNames.SuperAdmin)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
         public async Task<IActionResult> AssignRole(string id, string role, CancellationToken cancellationToken)
         {
             await _userService.AssignRoleAsync(id, role, cancellationToken);
+            return NoContent();
+        }
+
+        [HttpDelete("{id}/roles/{role}")]
+        [Authorize(Roles = RoleNames.SuperAdmin)]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> RemoveRole(string id, string role, CancellationToken cancellationToken)
+        {
+            await _userService.RemoveRoleAsync(id, role, cancellationToken);
             return NoContent();
         }
     }

@@ -15,7 +15,22 @@
 @* ───────────── Profile and customer-level actions ───────────── *@
 <div class="container-fluid pt-4 px-4">
     <div class="bg-light rounded p-4">
-        <h6 class="mb-4">@Model.FullName</h6>
+        <div class="d-flex flex-wrap justify-content-between align-items-start mb-4">
+            <h6 class="mb-0">@Model.FullName</h6>
+            @if (Model.IsDeactivated)
+            {
+                <span class="badge bg-danger">Deactivated</span>
+            }
+            else
+            {
+                <span class="badge bg-success">Active</span>
+            }
+        </div>
+
+        @if (Model.IsDeactivated)
+        {
+            <div class="alert alert-warning py-2">This account is deactivated: the customer cannot log in until it is reactivated.</div>
+        }
 
         <dl class="row mb-4">
             <dt class="col-sm-3">Email</dt>
@@ -28,32 +43,60 @@
             <dd class="col-sm-9">
                 @foreach (var role in Model.Roles)
                 {
-                    <span class="badge bg-secondary me-1">@role</span>
+                    <span class="badge @(role == "SuperAdmin" ? "bg-dark" : "bg-secondary") me-1">@role</span>
                 }
             </dd>
         </dl>
 
         <div class="d-flex flex-wrap gap-3 align-items-center">
-            @if (Model.AssignableRoles.Count > 0)
+            @if (Model.CanDeactivate)
             {
-                <form asp-area="Admin" asp-controller="Customers" asp-action="AssignRole" asp-route-id="@Model.Id" method="post" class="d-flex gap-2">
+                <form asp-area="Admin" asp-controller="Customers" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Deactivate this account? They will be locked out and signed out everywhere.');">
                     <partial name="_ReturnUrl" />
-                    <select name="role" class="form-select form-select-sm w-auto" required>
-                        @foreach (var role in Model.AssignableRoles)
-                        {
-                            <option value="@role">@role</option>
-                        }
-                    </select>
-                    <button type="submit" class="btn btn-outline-primary btn-sm text-nowrap">Assign role</button>
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate account</button>
                 </form>
             }
 
-            <form asp-area="Admin" asp-controller="Customers" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
-                  onsubmit="return confirm('Deactivate this customer? They will be locked out and signed out everywhere.');">
-                <partial name="_ReturnUrl" />
-                <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate customer</button>
-            </form>
+            @if (Model.CanReactivate)
+            {
+                <form asp-area="Admin" asp-controller="Customers" asp-action="Reactivate" asp-route-id="@Model.Id" method="post">
+                    <partial name="_ReturnUrl" />
+                    <button type="submit" class="btn btn-outline-success btn-sm">Reactivate account</button>
+                </form>
+            }
+
+            @if (Model.CanGrantAdmin)
+            {
+                <form asp-area="Admin" asp-controller="Customers" asp-action="MakeAdmin" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Make this user an administrator?');">
+                    <partial name="_ReturnUrl" />
+                    <button type="submit" class="btn btn-outline-primary btn-sm">Make administrator</button>
+                </form>
+            }
+
+            @if (Model.CanRevokeAdmin)
+            {
+                <form asp-area="Admin" asp-controller="Customers" asp-action="RemoveAdmin" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Remove the Admin role from this user?');">
+                    <partial name="_ReturnUrl" />
+                    <button type="submit" class="btn btn-outline-warning btn-sm">Remove administrator role</button>
+                </form>
+            }
         </div>
+
+        @if (Model.IsSelf)
+        {
+            <div class="text-muted small mt-3">This is your own account: you cannot deactivate it or change its roles.</div>
+        }
+        else if (Model.IsSuperAdmin)
+        {
+            <div class="text-muted small mt-3">A SuperAdmin account cannot be changed from the application.</div>
+        }
+        else if (Model.IsAdmin && !Model.ViewerIsSuperAdmin)
+        {
+            <div class="text-muted small mt-3">Only a SuperAdmin can change another administrator.</div>
+        }
     </div>
 </div>
 

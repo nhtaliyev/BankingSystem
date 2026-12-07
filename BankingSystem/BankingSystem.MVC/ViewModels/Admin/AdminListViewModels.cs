@@ -9,6 +9,7 @@ namespace BankingSystem.MVC.ViewModels.Admin
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string PhoneNumber { get; set; } = string.Empty;
+        public bool IsDeactivated { get; set; }
     }
 
     public class CardListItemViewModel
@@ -46,6 +47,27 @@ namespace BankingSystem.MVC.ViewModels.Admin
         public string ToLabel { get; set; } = string.Empty;
 
         public string CreatedAtDisplay => CreatedAt.ToString("yyyy-MM-dd HH:mm") + " UTC";
+
+        private const int DescriptionPreviewLength = 30;
+
+        public bool HasLongDescription => Description is { Length: > DescriptionPreviewLength };
+
+        public string DescriptionPreview
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(Description))
+                    return string.Empty;
+                if (!HasLongDescription)
+                    return Description;
+
+                var length = DescriptionPreviewLength;
+                if (char.IsLowSurrogate(Description[length]))
+                    length--;
+
+                return Description[..length].TrimEnd() + "…";
+            }
+        }
     }
 
     public class CustomerListViewModel

@@ -8,7 +8,8 @@ namespace BankingSystem.MVC.ViewModels.Transactions
     public enum TransferDestination
     {
         Own,
-        CardNumber
+        CardNumber,
+        AccountNumber
     }
 
     public class TransferViewModel : IValidatableObject
@@ -25,6 +26,9 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         [Display(Name = "Recipient's card number")]
         public string? ToCardNumber { get; set; }
 
+        [Display(Name = "Recipient's account number")]
+        public string? ToAccountNumber { get; set; }
+
         [Required(ErrorMessage = "Enter an amount")]
         [Range(0.01, 1000000, ErrorMessage = "Amount must be between 0.01 and 1,000,000")]
         public decimal? Amount { get; set; }
@@ -32,7 +36,6 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         [StringLength(200)]
         public string? Description { get; set; }
 
-        // treat these non-nullable lists as "required" and the form would always be invalid.
         [BindNever, ValidateNever]
         public List<SelectListItem> Sources { get; set; } = [];
 
@@ -46,9 +49,14 @@ namespace BankingSystem.MVC.ViewModels.Transactions
                 if (string.IsNullOrWhiteSpace(To))
                     yield return new ValidationResult("Choose where the money goes", [nameof(To)]);
             }
-            else if (!CardNumberInput.TryParse(ToCardNumber, out _))
+            else if (DestinationMode == TransferDestination.CardNumber)
             {
-                yield return new ValidationResult("Enter a valid card number (13 to 19 digits)", [nameof(ToCardNumber)]);
+                if (!CardNumberInput.TryParse(ToCardNumber, out _))
+                    yield return new ValidationResult("Enter a valid card number (13 to 19 digits)", [nameof(ToCardNumber)]);
+            }
+            else if (!AccountNumberInput.TryParse(ToAccountNumber, out _))
+            {
+                yield return new ValidationResult("Enter a valid account number (10 digits)", [nameof(ToAccountNumber)]);
             }
         }
     }

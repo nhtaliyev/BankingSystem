@@ -23,6 +23,12 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
         public Task DeactivateUserAsync(string userId, CancellationToken cancellationToken = default) =>
             SendAsync(HttpMethod.Post, $"api/users/{Esc(userId)}/deactivate", cancellationToken: cancellationToken);
 
+        public Task ReactivateUserAsync(string userId, CancellationToken cancellationToken = default) =>
+            SendAsync(HttpMethod.Post, $"api/users/{Esc(userId)}/reactivate", cancellationToken: cancellationToken);
+
+        public Task RemoveRoleAsync(string userId, string role, CancellationToken cancellationToken = default) =>
+            SendAsync(HttpMethod.Delete, $"api/users/{Esc(userId)}/roles/{Esc(role)}", cancellationToken: cancellationToken);
+
         public Task AssignRoleAsync(string userId, string role, CancellationToken cancellationToken = default) =>
             SendAsync(HttpMethod.Post, $"api/users/{Esc(userId)}/roles/{Esc(role)}", cancellationToken: cancellationToken);
 

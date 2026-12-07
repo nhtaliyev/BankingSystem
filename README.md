@@ -33,7 +33,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 - Open accounts in **AZN, USD or EUR**; freeze, unfreeze and close them
 - Issue cards on an account; freeze, unfreeze and close them
 - Reveal a card number on demand (one-time view, hidden again after 30 seconds)
-- Send money between your own accounts and cards, or **pay any card by typing its number**
+- Send money between your own accounts and cards, or **pay anyone by typing a card number or an account number**
 - Transaction history and receipts
 
 **Administrators**
@@ -240,13 +240,14 @@ Errors are returned as RFC 7807 problem details (validation failures include a f
 
 ## Business rules
 
-- A transfer needs exactly one source (account or card) and exactly one destination (account, card, or card number); source and destination cannot be the same.
+- A transfer needs exactly one source (account or card) and exactly one destination (account, card, card number or account number); source and destination cannot be the same.
 - Source and destination must use the **same currency**. The source must have enough funds.
 - When the source is a card, the sum of its transfers for the current UTC day cannot exceed its daily limit.
 - Frozen, blocked, closed or expired accounts and cards can neither send nor receive money.
 - An account or card can only be closed with a **zero balance**.
 - Only an administrator can deposit money, block or unblock accounts and cards, and change a card's daily limit.
 - Cards are valid for 4 years from issue.
+- A customer can have at most **5 open accounts**, and an account at most **3 active cards** (closed accounts and closed or expired cards do not count).
 
 ## Project structure
 
@@ -272,7 +273,6 @@ BankingSystem/
 - **No e-mail delivery yet.** Password reset and e-mail confirmation tokens are generated but never sent.
 - **No automated tests yet.** The transaction rules (limits, currency, concurrency) are the first candidates.
 - Money can only enter the bank through an administrator deposit (there is no external payment provider).
-- Transfers to other people use a card number; paying an account number is planned.
 - Admin actions are recorded in logs, not in an audit table, and an administrator cannot yet reactivate a user or remove a role.
 - Transfers have no idempotency key, so a retried network request could be sent twice.
 - Transaction history shows the 500 most recent items and is not paged for customers.
@@ -283,5 +283,3 @@ BankingSystem/
 
 - Admin interface based on the **Dashmin** template by [HTML Codex](https://htmlcodex.com), distributed by [ThemeWagon](https://themewagon.com), licensed under CC BY 4.0. The attribution link in the admin footer must stay.
 - [Bootstrap](https://getbootstrap.com) and [Bootstrap Icons](https://icons.getbootstrap.com).
-
-Built by Nihat Aliyev ([@nhtaliyev](https://github.com/nhtaliyev)) as a learning project.

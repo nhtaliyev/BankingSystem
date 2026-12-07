@@ -14,7 +14,8 @@ namespace BankingSystem.Business.DTOs.TransactionDTOs
         decimal Amount,
         Currency? Currency,
         string? Description,
-        string? ToCardNumber = null
+        string? ToCardNumber = null,
+        string? ToAccountNumber = null
     );
 
     public class TransactionCreateDtoValidator : AbstractValidator<TransactionCreateDto>
@@ -34,13 +35,19 @@ namespace BankingSystem.Business.DTOs.TransactionDTOs
                 .When(x => !string.IsNullOrWhiteSpace(x.ToCardNumber))
                 .WithMessage("Enter a valid card number.");
 
+            RuleFor(x => x.ToAccountNumber)
+                .Must(number => AccountNumberFormat.TryNormalize(number, out _))
+                .When(x => !string.IsNullOrWhiteSpace(x.ToAccountNumber))
+                .WithMessage("Enter a valid account number.");
+
             RuleFor(x => x)
                 .Must(x => x.FromAccountId.HasValue ^ x.FromCardId.HasValue)
                 .WithMessage("Specify exactly one source: an account or a card.")
                 .Must(x => (x.ToAccountId.HasValue ? 1 : 0)
                          + (x.ToCardId.HasValue ? 1 : 0)
-                         + (string.IsNullOrWhiteSpace(x.ToCardNumber) ? 0 : 1) == 1)
-                .WithMessage("Specify exactly one destination: an account, a card or a card number.")
+                         + (string.IsNullOrWhiteSpace(x.ToCardNumber) ? 0 : 1)
+                         + (string.IsNullOrWhiteSpace(x.ToAccountNumber) ? 0 : 1) == 1)
+                .WithMessage("Specify exactly one destination: an account, a card, a card number or an account number.")
                 .Must(x => !(x.FromAccountId.HasValue && x.FromAccountId == x.ToAccountId)
                         && !(x.FromCardId.HasValue && x.FromCardId == x.ToCardId))
                 .WithMessage("Source and destination cannot be the same.");

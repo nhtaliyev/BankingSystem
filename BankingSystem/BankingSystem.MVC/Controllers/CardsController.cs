@@ -74,6 +74,11 @@ public class CardsController : Controller
             TempData["ErrorMessage"] = ex.Message;
             return RedirectToAction(nameof(Details), new { id });
         }
+        catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.BadGateway)
+        {
+            TempData["ErrorMessage"] = "The card number could not be retrieved. Please contact the bank.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
     }
 
     // ───────────────────────────── Helpers ─────────────────────────────

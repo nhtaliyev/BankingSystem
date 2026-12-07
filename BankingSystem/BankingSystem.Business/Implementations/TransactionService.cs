@@ -58,13 +58,13 @@ namespace BankingSystem.Business.Implementations
                 throw new BadRequestException("Amount must be greater than zero.");
             if (decimal.Round(dto.Amount, MoneyDecimals) != dto.Amount)
                 throw new BadRequestException($"Amount can have at most {MoneyDecimals} decimal places.");
-            if (!string.IsNullOrWhiteSpace(dto.ToCardNumber))
-                dto = await ResolveCardNumberAsync(appUserId, dto, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(dto.ToCardNumber) || !string.IsNullOrWhiteSpace(dto.ToAccountNumber))
+                dto = await ResolveTypedDestinationAsync(appUserId, dto, cancellationToken);
 
             if ((dto.FromAccountId is null) == (dto.FromCardId is null))
                 throw new BadRequestException("Specify exactly one source: an account or a card.");
             if ((dto.ToAccountId is null) == (dto.ToCardId is null))
-                throw new BadRequestException("Specify exactly one destination: an account, a card or a card number.");
+                throw new BadRequestException("Specify exactly one destination: an account, a card, a card number or an account number.");
             if ((dto.FromAccountId.HasValue && dto.FromAccountId == dto.ToAccountId) ||
                 (dto.FromCardId.HasValue && dto.FromCardId == dto.ToCardId))
                 throw new InvalidTransactionException("Source and destination cannot be the same.");
@@ -155,32 +155,54 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
-        private async Task<TransactionCreateDto> ResolveCardNumberAsync(
+        private async Task<TransactionCreateDto> ResolveTypedDestinationAsync(
             string appUserId, TransactionCreateDto dto, CancellationToken cancellationToken)
         {
-            if (dto.ToAccountId.HasValue || dto.ToCardId.HasValue)
-                throw new BadRequestException("Specify exactly one destination: an account, a card or a card number.");
+            var hasCardNumber = !string.IsNullOrWhiteSpace(dto.ToCardNumber);
+            var hasAccountNumber = !string.IsNullOrWhiteSpace(dto.ToAccountNumber);
 
-            if (!CardNumberFormat.TryNormalize(dto.ToCardNumber, out var digits) || !CardNumberFormat.IsLuhnValid(digits))
-                throw new BadRequestException("Enter a valid card number.");
+            if (dto.ToAccountId.HasValue || dto.ToCardId.HasValue || (hasCardNumber && hasAccountNumber))
+                throw new BadRequestException("Specify exactly one destination: an account, a card, a card number or an account number.");
 
-            var hash = _cardEncryption.ComputeHash(digits);
+            if (hasCardNumber)
+            {
+                if (!CardNumberFormat.TryNormalize(dto.ToCardNumber, out var digits) || !CardNumberFormat.IsLuhnValid(digits))
+                    throw new BadRequestException("Enter a valid card number.");
 
-            var cardId = await _cardRepository
-                .GetByExpression(asNoTracking: true, expression: c => c.CardNumberHash == hash)
-                .Select(c => (int?)c.Id)
+                var hash = _cardEncryption.ComputeHash(digits);
+
+                var cardId = await _cardRepository
+                    .GetByExpression(asNoTracking: true, expression: c => c.CardNumberHash == hash)
+                    .Select(c => (int?)c.Id)
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                if (cardId is null)
+                {
+                    _logger.LogWarning("Transfer rejected for user {UserId}: unknown destination card number", appUserId);
+                    throw new InvalidTransactionException("The destination cannot receive this transfer.");
+                }
+
+                return dto with { ToCardId = cardId, ToCardNumber = null };
+            }
+
+            if (!AccountNumberFormat.TryNormalize(dto.ToAccountNumber, out var accountNumber))
+                throw new BadRequestException("Enter a valid account number.");
+
+            var accountId = await _accountRepository
+                .GetByExpression(asNoTracking: true, expression: a => a.AccountNumber == accountNumber)
+                .Select(a => (int?)a.Id)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (cardId is null)
+            if (accountId is null)
             {
-                _logger.LogWarning("Transfer rejected for user {UserId}: unknown destination card number", appUserId);
+                _logger.LogWarning("Transfer rejected for user {UserId}: unknown destination account number", appUserId);
                 throw new InvalidTransactionException("The destination cannot receive this transfer.");
             }
 
-            return dto with { ToCardId = cardId, ToCardNumber = null };
+            return dto with { ToAccountId = accountId, ToAccountNumber = null };
         }
 
-        // Admin only. The bank's way of putting money into a customer's account
+        // Admin only:
         public async Task<TransactionGetDto> DepositAsync(DepositDto dto, CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
@@ -243,7 +265,7 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
-        // Admin only: every transaction in the bank, newest first, optionally filtered by type and/or status.
+        // Admin only: 
         public async Task<PagedResult<TransactionAdminListDto>> GetAllAsync(
             int page = 1, int pageSize = 20, TransactionType? type = null, TransactionStatus? status = null,
             CancellationToken cancellationToken = default)

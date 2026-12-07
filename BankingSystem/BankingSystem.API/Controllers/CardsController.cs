@@ -1,4 +1,5 @@
-﻿using BankingSystem.Core.Enums;
+﻿using BankingSystem.API.RateLimiting;
+using BankingSystem.Core.Enums;
 using BankingSystem.Business.PaginatedLists;
 using BankingSystem.Business.DTOs.CardDTOs;
 using BankingSystem.Business.Interfaces;
@@ -112,7 +113,7 @@ namespace BankingSystem.API.Controllers
         }
 
         [HttpPost("{id:int}/reveal")]
-        [EnableRateLimiting("sensitive")]
+        [EnableRateLimiting(RateLimitPolicies.Sensitive)]
         [ProducesResponseType(typeof(CardNumberRevealDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<CardNumberRevealDto>> Reveal(int id, CancellationToken cancellationToken)
         {

@@ -9,7 +9,8 @@ namespace BankingSystem.API.Extensions
     {
         public const string AdminRole = "Admin";
         public const string CustomerRole = "Customer";
-        
+        public const string SuperAdminRole = "SuperAdmin";
+
         public static async Task InitializeAsync(this WebApplication app)
         {
             using var scope = app.Services.CreateScope();
@@ -30,7 +31,7 @@ namespace BankingSystem.API.Extensions
         {
             var roleManager = sp.GetRequiredService<RoleManager<IdentityRole>>();
 
-            foreach (var role in new[] { AdminRole, CustomerRole })
+            foreach (var role in new[] { AdminRole, CustomerRole, SuperAdminRole })
             {
                 if (await roleManager.RoleExistsAsync(role))
                     continue;
@@ -41,6 +42,22 @@ namespace BankingSystem.API.Extensions
                         $"Could not create role '{role}': {string.Join("; ", result.Errors.Select(e => e.Description))}");
 
                 logger.LogInformation("Created role {Role}", role);
+            }
+        }
+
+        private static async Task EnsureRolesAsync(UserManager<AppUser> userManager, AppUser user, ILogger logger)
+        {
+            foreach (var role in new[] { AdminRole, SuperAdminRole })
+            {
+                if (await userManager.IsInRoleAsync(user, role))
+                    continue;
+
+                var result = await userManager.AddToRoleAsync(user, role);
+                if (!result.Succeeded)
+                    throw new InvalidOperationException(
+                        $"Could not assign the {role} role: {string.Join("; ", result.Errors.Select(e => e.Description))}");
+
+                logger.LogWarning("Seed account {UserId} granted the {Role} role", user.Id, role);
             }
         }
 
@@ -57,8 +74,12 @@ namespace BankingSystem.API.Extensions
 
             var userManager = sp.GetRequiredService<UserManager<AppUser>>();
 
-            if (await userManager.FindByEmailAsync(email) is not null)
+            var existing = await userManager.FindByEmailAsync(email);
+            if (existing is not null)
+            {
+                await EnsureRolesAsync(userManager, existing, logger);
                 return;
+            }
 
             var admin = new AppUser
             {
@@ -74,10 +95,7 @@ namespace BankingSystem.API.Extensions
                 throw new InvalidOperationException(
                     $"Could not create the seed admin: {string.Join("; ", create.Errors.Select(e => e.Description))}");
 
-            var addRole = await userManager.AddToRoleAsync(admin, AdminRole);
-            if (!addRole.Succeeded)
-                throw new InvalidOperationException(
-                    $"Could not assign the Admin role: {string.Join("; ", addRole.Errors.Select(e => e.Description))}");
+            await EnsureRolesAsync(userManager, admin, logger);
 
             logger.LogWarning("Seed admin {UserId} created", admin.Id);
         }

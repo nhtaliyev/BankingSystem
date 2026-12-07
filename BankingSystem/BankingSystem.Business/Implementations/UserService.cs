@@ -1,5 +1,6 @@
 ﻿using AutoMapper;
 using BankingSystem.Business.DTOs.UserDTOs;
+using BankingSystem.Business.BankPolicies;
 using BankingSystem.Business.Exceptions;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Business.PaginatedLists;
@@ -138,6 +139,11 @@ namespace BankingSystem.Business.Implementations
             var user = await _userManager.FindByIdAsync(id)
                 ?? throw UserNotFound(id);
 
+            await EnsureCanManageAsync(user);
+
+            if (user.IsDeactivated)
+                throw new ConflictException("This account is already deactivated.");
+
             user.LockoutEnabled = true;
             user.LockoutEnd = DateTimeOffset.MaxValue;
 
@@ -155,17 +161,45 @@ namespace BankingSystem.Business.Implementations
             _logger.LogWarning("User {TargetUserId} deactivated by admin {ActorUserId}", id, _currentUser.UserId);
         }
 
+        public async Task ReactivateUserAsync(string id, CancellationToken cancellationToken = default)
+        {
+            EnsureAdmin("reactivate", id);
+
+            var user = await _userManager.FindByIdAsync(id)
+                ?? throw UserNotFound(id);
+
+            await EnsureCanManageAsync(user);
+
+            if (!user.IsDeactivated)
+                throw new ConflictException("This account is not deactivated.");
+
+            var result = await _userManager.SetLockoutEndDateAsync(user, null);
+            if (!result.Succeeded)
+                throw ToException(result, "Failed to reactivate user");
+
+            await _userManager.ResetAccessFailedCountAsync(user);
+
+            _logger.LogWarning("User {TargetUserId} reactivated by admin {ActorUserId}", id, _currentUser.UserId);
+        }
+
         public async Task AssignRoleAsync(string userId, string role, CancellationToken cancellationToken = default)
         {
-            EnsureAdmin("assign a role to", userId);
+            EnsureSuperAdmin("assign a role to", userId);
+            EnsureManageableRole(role);
+
+            if (userId == _currentUser.UserId)
+                throw new BusinessValidationException("You cannot change your own roles.");
 
             var user = await _userManager.FindByIdAsync(userId)
                 ?? throw UserNotFound(userId);
 
+            var roles = await _userManager.GetRolesAsync(user);
+            EnsureNotSuperAdmin(roles);
+
             if (!await _roleManager.RoleExistsAsync(role))
                 throw new BadRequestException($"Role '{role}' does not exist.");
 
-            if (await _userManager.IsInRoleAsync(user, role))
+            if (roles.Contains(role))
                 throw new ConflictException($"User already has role '{role}'.");
 
             var result = await _userManager.AddToRoleAsync(user, role);
@@ -173,7 +207,38 @@ namespace BankingSystem.Business.Implementations
                 throw ToException(result, "Failed to assign role");
 
             _logger.LogWarning(
-                "Role {Role} assigned to user {TargetUserId} by admin {ActorUserId}",
+                "Role {Role} assigned to user {TargetUserId} by super admin {ActorUserId}",
+                role, userId, _currentUser.UserId);
+        }
+
+        public async Task RemoveRoleAsync(string userId, string role, CancellationToken cancellationToken = default)
+        {
+            EnsureSuperAdmin("remove a role from", userId);
+            EnsureManageableRole(role);
+
+            if (userId == _currentUser.UserId)
+                throw new BusinessValidationException("You cannot change your own roles.");
+
+            var user = await _userManager.FindByIdAsync(userId)
+                ?? throw UserNotFound(userId);
+
+            var roles = await _userManager.GetRolesAsync(user);
+            EnsureNotSuperAdmin(roles);
+
+            if (!roles.Contains(role))
+                throw new ConflictException($"User does not have role '{role}'.");
+
+            var result = await _userManager.RemoveFromRoleAsync(user, role);
+            if (!result.Succeeded)
+                throw ToException(result, "Failed to remove role");
+
+            user.RefreshToken = null;
+            user.RefreshTokenExpiryTime = null;
+            await _userManager.UpdateAsync(user);
+            await _userManager.UpdateSecurityStampAsync(user);
+
+            _logger.LogWarning(
+                "Role {Role} removed from user {TargetUserId} by super admin {ActorUserId}",
                 role, userId, _currentUser.UserId);
         }
 
@@ -189,6 +254,45 @@ namespace BankingSystem.Business.Implementations
                 _currentUser.UserId, action, target);
 
             throw new ForbiddenException("This action requires the Admin role.");
+        }
+
+        private void EnsureSuperAdmin(string action, string? target)
+        {
+            if (_currentUser.IsSuperAdmin)
+                return;
+
+            _logger.LogWarning(
+                "Access denied: user {UserId} tried to {Action} (target: {TargetUserId}) without the SuperAdmin role",
+                _currentUser.UserId, action, target);
+
+            throw new ForbiddenException("This action requires the SuperAdmin role.");
+        }
+
+        private static void EnsureManageableRole(string role)
+        {
+            if (!string.Equals(role, RoleNames.Admin, StringComparison.Ordinal))
+                throw new BadRequestException("Only the Admin role can be assigned or removed.");
+        }
+
+        private static void EnsureNotSuperAdmin(IEnumerable<string> roles)
+        {
+            if (roles.Contains(RoleNames.SuperAdmin))
+                throw new ForbiddenException("A SuperAdmin account cannot be changed.");
+        }
+
+        private async Task EnsureCanManageAsync(AppUser target)
+        {
+            var roles = await _userManager.GetRolesAsync(target);
+            EnsureNotSuperAdmin(roles);
+
+            if (roles.Contains(RoleNames.Admin) && !_currentUser.IsSuperAdmin)
+            {
+                _logger.LogWarning(
+                    "Access denied: admin {UserId} tried to manage administrator {TargetUserId}",
+                    _currentUser.UserId, target.Id);
+
+                throw new ForbiddenException("Only a SuperAdmin can change another administrator.");
+            }
         }
 
         private void EnsureSelfOrAdmin(string targetUserId)

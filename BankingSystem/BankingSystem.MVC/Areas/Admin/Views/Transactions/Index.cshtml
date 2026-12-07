@@ -54,12 +54,26 @@
                         {
                             <tr>
                                 <td>@transaction.Id</td>
-                                <td>@transaction.CreatedAtDisplay</td>
+                                <td class="text-nowrap">@transaction.CreatedAtDisplay</td>
                                 <td>@transaction.Type</td>
                                 <td>@transaction.FromLabel</td>
                                 <td>@transaction.ToLabel</td>
-                                <td>@transaction.Description</td>
-                                <td class="text-end">@transaction.Amount.ToString("N2") @transaction.Currency</td>
+                                <td class="text-break" style="min-width: 11rem; max-width: 17rem;">
+                                    @if (!string.IsNullOrWhiteSpace(transaction.Description))
+                                    {
+                                        <span>@transaction.DescriptionPreview</span>
+                                        @if (transaction.HasLongDescription)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-primary ms-1 py-0"
+                                                    data-bs-toggle="modal" data-bs-target="#descriptionModal"
+                                                    data-id="@transaction.Id" data-date="@transaction.CreatedAtDisplay"
+                                                    data-description="@transaction.Description">
+                                                <i class="fa fa-eye me-1"></i>Full
+                                            </button>
+                                        }
+                                    }
+                                </td>
+                                <td class="text-end text-nowrap">@transaction.Amount.ToString("N2") @transaction.Currency</td>
                                 <td><partial name="_TransactionStatusBadge" model="transaction.Status" /></td>
                             </tr>
                         }
@@ -71,3 +85,38 @@
         <partial name="_Pager" model="Model.Transactions" />
     </div>
 </div>
+
+<div class="modal fade" id="descriptionModal" tabindex="-1" aria-labelledby="descriptionModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="descriptionModalLabel">Transaction description</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-muted small mb-2" id="descriptionModalMeta"></div>
+                <div id="descriptionModalText" style="white-space: pre-wrap; overflow-wrap: anywhere;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function() {
+            var modal = document.getElementById("descriptionModal");
+            if (!modal) return;
+
+            modal.addEventListener("show.bs.modal", function(event) {
+                var button = event.relatedTarget;
+                if (!button) return;
+
+                document.getElementById("descriptionModalMeta").textContent = "Transaction #" + button.dataset.id + " - " + button.dataset.date;
+                document.getElementById("descriptionModalText").textContent = button.dataset.description;
+            });
+        })();
+    </script>
+}

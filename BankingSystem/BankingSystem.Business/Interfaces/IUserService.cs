@@ -9,8 +9,10 @@ namespace BankingSystem.Business.Interfaces
         Task<UserGetDto> GetByIdAsync(string id, CancellationToken cancellationToken = default);
         Task UpdateUserAsync(string id, UserEditDto dto, CancellationToken cancellationToken = default);
         Task DeactivateUserAsync(string id, CancellationToken cancellationToken = default);
+        Task ReactivateUserAsync(string id, CancellationToken cancellationToken = default);
 
         Task AssignRoleAsync(string userId, string role, CancellationToken cancellationToken = default);
+        Task RemoveRoleAsync(string userId, string role, CancellationToken cancellationToken = default);
         Task<ICollection<string>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default);
     }
 }

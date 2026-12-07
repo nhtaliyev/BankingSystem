@@ -10,7 +10,8 @@ namespace BankingSystem.MVC.Mapping
             Id = user.AppUserId,
             FullName = user.FullName,
             Email = user.Email,
-            PhoneNumber = user.PhoneNumber
+            PhoneNumber = user.PhoneNumber,
+            IsDeactivated = user.IsDeactivated
         };
 
         public static CardListItemViewModel ToViewModel(this CardAdminResponse card) => new()

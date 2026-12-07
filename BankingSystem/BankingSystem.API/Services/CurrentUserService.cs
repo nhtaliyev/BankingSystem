@@ -20,5 +20,7 @@ namespace BankingSystem.API.Services
             ?? throw new UnauthorizedException("User is not authenticated.");
 
         public bool IsAdmin => User?.IsInRole("Admin") ?? false;
+
+        public bool IsSuperAdmin => User?.IsInRole("SuperAdmin") ?? false;
     }
 }

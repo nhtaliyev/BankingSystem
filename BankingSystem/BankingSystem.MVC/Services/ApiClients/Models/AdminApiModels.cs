@@ -2,7 +2,7 @@
 
 namespace BankingSystem.MVC.Services.ApiClients.Models
 {
-    public record UserResponse(string AppUserId, string FullName, string Email, string PhoneNumber, DateTime Birthday);
+    public record UserResponse(string AppUserId, string FullName, string Email, string PhoneNumber, DateTime Birthday, bool IsDeactivated);
 
     public record PagedResponse<T>(List<T> Items, int Page, int PageSize, int TotalCount, int TotalPages);
 

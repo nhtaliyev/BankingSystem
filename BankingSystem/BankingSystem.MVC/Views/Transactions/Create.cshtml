@@ -8,7 +8,7 @@
     <div class="col-lg-7 col-xl-6">
         <div class="bank-panel">
             <h1 class="mb-1">Send money</h1>
-            <p class="text-muted">Move money between your own accounts and cards, or pay any card by typing its number.</p>
+            <p class="text-muted">Move money between your own accounts and cards, or pay anyone by typing a card number or an account number.</p>
 
             @if (Model.Sources.Count == 0)
             {
@@ -34,13 +34,17 @@
                     <div class="mb-3">
                         <div class="form-label">Send to</div>
                         <div class="mode-switch">
-                            <div>
+                            <div style="margin-bottom: 5px">
                                 <input type="radio" asp-for="DestinationMode" value="Own" id="mode-own" />
                                 <label for="mode-own"><i class="bi bi-wallet2"></i>My accounts &amp; cards</label>
                             </div>
-                            <div>
+                            <div style="margin-bottom: 5px">
                                 <input type="radio" asp-for="DestinationMode" value="CardNumber" id="mode-number" />
                                 <label for="mode-number"><i class="bi bi-credit-card-2-front"></i>A card number</label>
+                            </div>
+                            <div style="margin-bottom: 5px">
+                                <input type="radio" asp-for="DestinationMode" value="AccountNumber" id="mode-account" />
+                                <label for="mode-account"><i class="bi bi-bank"></i>An account number</label>
                             </div>
                         </div>
                     </div>
@@ -59,6 +63,14 @@
                                autocomplete="off" maxlength="23" placeholder="0000 0000 0000 0000" />
                         <div class="form-text">The money goes to the card's balance. Both sides must use the same currency.</div>
                         <span asp-validation-for="ToCardNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div id="dest-account" class="mb-4">
+                        <label asp-for="ToAccountNumber" class="form-label"></label>
+                        <input asp-for="ToAccountNumber" class="form-control font-monospace" inputmode="numeric"
+                               autocomplete="off" maxlength="14" placeholder="0000000000" />
+                        <div class="form-text">The 10-digit number of the recipient's account. Both sides must use the same currency.</div>
+                        <span asp-validation-for="ToAccountNumber" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-4">
@@ -86,27 +98,35 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-        (function () {
+        (function() {
             var ownBox = document.getElementById("dest-own");
             var numberBox = document.getElementById("dest-number");
+            var accountBox = document.getElementById("dest-account");
             var numberInput = document.getElementById("ToCardNumber");
-            if (!ownBox || !numberBox) return;
+            var accountInput = document.getElementById("ToAccountNumber");
+            if (!ownBox || !numberBox || !accountBox) return;
 
-            // Show only the destination field that matches the chosen mode.
             function syncMode() {
                 var checked = document.querySelector('input[name="DestinationMode"]:checked');
-                var byNumber = checked && checked.value === "CardNumber";
-                ownBox.hidden = byNumber;
-                numberBox.hidden = !byNumber;
+                var mode = checked ? checked.value : "Own";
+                ownBox.hidden = mode !== "Own";
+                numberBox.hidden = mode !== "CardNumber";
+                accountBox.hidden = mode !== "AccountNumber";
             }
-            document.querySelectorAll('input[name="DestinationMode"]').forEach(function (radio) {
+            document.querySelectorAll('input[name="DestinationMode"]').forEach(function(radio) {
                 radio.addEventListener("change", syncMode);
             });
             syncMode();
 
+            if (accountInput) {
+                accountInput.addEventListener("input", function() {
+                    accountInput.value = accountInput.value.replace(/\D/g, "").slice(0, 10);
+                });
+            }
+
             // Group the typed digits in fours: "4111111111111111" -> "4111 1111 1111 1111".
             if (numberInput) {
-                numberInput.addEventListener("input", function () {
+                numberInput.addEventListener("input", function() {
                     var digits = numberInput.value.replace(/\D/g, "").slice(0, 19);
                     numberInput.value = digits.replace(/(.{4})/g, "$1 ").trim();
                 });
