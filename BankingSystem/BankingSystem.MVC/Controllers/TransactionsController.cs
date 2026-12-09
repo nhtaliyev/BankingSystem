@@ -1,4 +1,5 @@
 ﻿using BankingSystem.MVC.Mapping;
+using BankingSystem.MVC.PaginatedLists;
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.ApiClients.Models;
 using BankingSystem.MVC.Services.Http;
@@ -20,13 +21,18 @@ namespace BankingSystem.MVC.Controllers
             _portfolioProvider = portfolioProvider;
         }
 
+        private const int PageSize = 5;
+
         [HttpGet]
-        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        public async Task<IActionResult> Index(int page = 1, CancellationToken cancellationToken = default)
         {
-            var transactions = await _transactionsApi.GetMineAsync(cancellationToken);
+            if (page < 1)
+                page = 1;
+
+            var transactions = await _transactionsApi.GetMineAsync(page, PageSize, cancellationToken);
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 
-            return View(transactions.Select(t => t.ToViewModel(portfolio)).ToList());
+            return View(transactions.ToPagedResult(t => t.ToViewModel(portfolio)));
         }
 
         [HttpGet]

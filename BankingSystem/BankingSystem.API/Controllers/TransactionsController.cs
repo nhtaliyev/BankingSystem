@@ -53,7 +53,7 @@ namespace BankingSystem.API.Controllers
         [ProducesResponseType(typeof(PagedResult<TransactionAdminListDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<PagedResult<TransactionAdminListDto>>> GetAll(
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 20,
+            [FromQuery] int pageSize = 10,
             [FromQuery] TransactionType? type = null,
             [FromQuery] TransactionStatus? status = null,
             CancellationToken cancellationToken = default)
@@ -70,11 +70,14 @@ namespace BankingSystem.API.Controllers
         }
 
         [HttpGet]
-        [ProducesResponseType(typeof(List<TransactionGetDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<TransactionGetDto>>> GetMine(CancellationToken cancellationToken)
+        [ProducesResponseType(typeof(PagedResult<TransactionGetDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<PagedResult<TransactionGetDto>>> GetMine(
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
+            CancellationToken cancellationToken = default)
         {
-            var list = await _transactionService.GetMyTransactionsAsync(CallerId, cancellationToken);
-            return Ok(list);
+            var result = await _transactionService.GetMyTransactionsAsync(CallerId, page, pageSize, cancellationToken);
+            return Ok(result);
         }
     }
 }

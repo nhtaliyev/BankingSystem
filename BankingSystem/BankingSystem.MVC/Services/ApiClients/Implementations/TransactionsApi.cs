@@ -13,7 +13,7 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
         public Task<TransactionResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
             SendAsync<TransactionResponse>(HttpMethod.Get, $"api/transactions/{id}", cancellationToken: cancellationToken);
 
-        public async Task<IReadOnlyList<TransactionResponse>> GetMineAsync(CancellationToken cancellationToken = default) =>
-            await SendAsync<List<TransactionResponse>>(HttpMethod.Get, "api/transactions", cancellationToken: cancellationToken);
+        public Task<PagedResponse<TransactionResponse>> GetMineAsync(int page, int pageSize, CancellationToken cancellationToken = default) =>
+            SendAsync<PagedResponse<TransactionResponse>>(HttpMethod.Get, $"api/transactions?page={page}&pageSize={pageSize}", cancellationToken: cancellationToken);
     }
 }

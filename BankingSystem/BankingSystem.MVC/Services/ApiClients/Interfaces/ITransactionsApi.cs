@@ -6,6 +6,6 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
     {
         Task<TransactionResponse> TransferAsync(TransferRequest request, CancellationToken cancellationToken = default);
         Task<TransactionResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default);
-        Task<IReadOnlyList<TransactionResponse>> GetMineAsync(CancellationToken cancellationToken = default);
+        Task<PagedResponse<TransactionResponse>> GetMineAsync(int page, int pageSize, CancellationToken cancellationToken = default);
     }
 }

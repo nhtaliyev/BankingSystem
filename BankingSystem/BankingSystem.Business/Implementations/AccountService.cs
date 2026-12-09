@@ -108,10 +108,10 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(account);
 
             if (account.Status == AccountStatus.Blocked)
-                throw new BusinessValidationException($"Account with id '{id}' is blocked and must be unblocked before it can be frozen.");
+                throw new BusinessValidationException($"Account {account.AccountNumber} is blocked and must be unblocked before it can be frozen.");
 
             if (account.Status == AccountStatus.Frozen)
-                throw new ConflictException($"Account with id '{id}' is already frozen.");
+                throw new ConflictException($"Account {account.AccountNumber} is already frozen.");
 
             await ChangeStatusAsync(account, AccountStatus.Frozen, cancellationToken);
         }
@@ -123,7 +123,7 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(account);
 
             if (account.Status != AccountStatus.Frozen)
-                throw new BusinessValidationException($"Account with id '{id}' is not frozen (current status: {account.Status}).");
+                throw new BusinessValidationException($"Account {account.AccountNumber} is not frozen (current status: {account.Status}).");
 
             await ChangeStatusAsync(account, AccountStatus.Active, cancellationToken);
         }
@@ -137,7 +137,7 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(account);
 
             if (account.Status == AccountStatus.Blocked)
-                throw new ConflictException($"Account with id '{id}' is already blocked.");
+                throw new ConflictException($"Account {account.AccountNumber} is already blocked.");
 
             await ChangeStatusAsync(account, AccountStatus.Blocked, cancellationToken);
         }
@@ -151,7 +151,7 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(account);
 
             if (account.Status != AccountStatus.Blocked)
-                throw new BusinessValidationException($"Account with id '{id}' is not blocked (current status: {account.Status}).");
+                throw new BusinessValidationException($"Account {account.AccountNumber} is not blocked (current status: {account.Status}).");
 
             await ChangeStatusAsync(account, AccountStatus.Active, cancellationToken);
         }
@@ -166,7 +166,7 @@ namespace BankingSystem.Business.Implementations
             EnsureCanAccess(account);
 
             if (account.Status == AccountStatus.Closed)
-                throw new ConflictException($"Account with id '{id}' is already closed.");
+                throw new ConflictException($"Account {account.AccountNumber} is already closed.");
 
             if (account.Balance != 0m)
                 throw new BusinessValidationException("Account must have a zero balance before it can be closed.");
@@ -216,7 +216,7 @@ namespace BankingSystem.Business.Implementations
         private static void EnsureNotClosed(Account account)
         {
             if (account.Status == AccountStatus.Closed)
-                throw new AccountClosedException($"Account with id '{account.Id}' is closed and cannot be modified.");
+                throw new AccountClosedException($"Account {account.AccountNumber} is closed and cannot be modified.");
         }
 
         private async Task ChangeStatusAsync(Account account, AccountStatus newStatus, CancellationToken cancellationToken)
@@ -242,7 +242,7 @@ namespace BankingSystem.Business.Implementations
             catch (DbUpdateConcurrencyException)
             {
                 _logger.LogWarning("Concurrency conflict while saving account {AccountId}", accountId);
-                throw new ConflictException($"Account with id '{accountId}' was modified by another request. Reload and try again.");
+                throw new ConflictException($"This account was modified by another request. Reload and try again.");
             }
         }
 
@@ -275,6 +275,6 @@ namespace BankingSystem.Business.Implementations
         }
 
         private static NotFoundException AccountNotFound(int id) =>
-            new($"Account with id '{id}' was not found.");
+            new("Account was not found.");
     }
 }

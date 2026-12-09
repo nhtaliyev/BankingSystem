@@ -317,6 +317,6 @@ namespace BankingSystem.Business.Implementations
         }
 
         private static NotFoundException UserNotFound(string id) =>
-            new($"User with id '{id}' was not found.");
+            new("User was not found.");
     }
 }

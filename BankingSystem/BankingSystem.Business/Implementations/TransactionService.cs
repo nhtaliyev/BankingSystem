@@ -17,7 +17,6 @@ namespace BankingSystem.Business.Implementations
     public class TransactionService : ITransactionService
     {
         private const int MoneyDecimals = 2;
-        private const int MaxHistoryItems = 500;
 
         private readonly IGenericRepository<Transaction> _transactionRepository;
         private readonly IGenericRepository<Account> _accountRepository;
@@ -267,7 +266,7 @@ namespace BankingSystem.Business.Implementations
 
         // Admin only: 
         public async Task<PagedResult<TransactionAdminListDto>> GetAllAsync(
-            int page = 1, int pageSize = 20, TransactionType? type = null, TransactionStatus? status = null,
+            int page = 1, int pageSize = 10, TransactionType? type = null, TransactionStatus? status = null,
             CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
@@ -277,7 +276,7 @@ namespace BankingSystem.Business.Implementations
             }
 
             if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 20;
+            if (pageSize < 1 || pageSize > 100) pageSize = 10;
 
             var query = _transactionRepository.GetByExpression(asNoTracking: true);
             if (type is not null)
@@ -334,17 +333,32 @@ namespace BankingSystem.Business.Implementations
             return _mapper.Map<TransactionGetDto>(transaction);
         }
 
-        public async Task<List<TransactionGetDto>> GetMyTransactionsAsync(string appUserId, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<TransactionGetDto>> GetMyTransactionsAsync(
+            string appUserId, int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
         {
             EnsureCaller(appUserId);
 
-            var list = await _transactionRepository
-                .GetByExpression(asNoTracking: true, expression: OwnedBy(appUserId))
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 10;
+
+            var query = _transactionRepository.GetByExpression(asNoTracking: true, expression: OwnedBy(appUserId));
+
+            var totalCount = await query.CountAsync(cancellationToken);
+
+            var items = await query
                 .OrderByDescending(t => t.CreatedTime)
-                .Take(MaxHistoryItems)
+                .ThenByDescending(t => t.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
-            return _mapper.Map<List<TransactionGetDto>>(list);
+            return new PagedResult<TransactionGetDto>
+            {
+                Items = _mapper.Map<List<TransactionGetDto>>(items),
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
         }
 
         // ───────────────────────────── Helpers ─────────────────────────────

@@ -36,7 +36,7 @@ namespace BankingSystem.API.Controllers
         [ProducesResponseType(typeof(PagedResult<CardAdminListDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<PagedResult<CardAdminListDto>>> GetAll(
             [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 20,
+            [FromQuery] int pageSize = 10,
             [FromQuery] CardStatus? status = null,
             CancellationToken cancellationToken = default)
         {

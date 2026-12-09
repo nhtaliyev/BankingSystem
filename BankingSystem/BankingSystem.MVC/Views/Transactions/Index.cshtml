@@ -1,4 +1,4 @@
-@model List<BankingSystem.MVC.ViewModels.Transactions.TransactionViewModel>
+@model BankingSystem.MVC.PaginatedLists.PagedResult<BankingSystem.MVC.ViewModels.Transactions.TransactionViewModel>
 @{
     ViewData["Title"] = "Transactions";
 }
@@ -12,7 +12,7 @@
 </div>
 
 <div class="bank-panel">
-    @if (Model.Count == 0)
+    @if (Model.TotalCount == 0)
     {
         <div class="empty-state">
             <i class="bi bi-receipt"></i>
@@ -22,7 +22,7 @@
     else
     {
         <div class="tx-list">
-            @foreach (var transaction in Model)
+            @foreach (var transaction in Model.Items)
             {
                 <a class="tx-item" asp-action="Details" asp-route-id="@transaction.Id">
                     <span class="tx-icon @transaction.IconCssClass"><i class="bi @transaction.IconName"></i></span>
@@ -37,6 +37,6 @@
                 </a>
             }
         </div>
-        <p class="text-muted small mt-3 mb-0">Your most recent transactions are shown (up to 500).</p>
+        <partial name="_Pager" model="Model" />
     }
 </div>

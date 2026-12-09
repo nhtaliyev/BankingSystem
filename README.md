@@ -34,7 +34,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 - Issue cards on an account; freeze, unfreeze and close them
 - Reveal a card number on demand (one-time view, hidden again after 30 seconds)
 - Send money between your own accounts and cards, or **pay anyone by typing a card number or an account number**
-- Transaction history and receipts
+- Transaction history (paged) and receipts
 
 **Administrators**
 
@@ -218,7 +218,7 @@ Interactive documentation: Swagger UI at `/swagger` (Development environment). C
 | **Users** `/api/users` | `GET` list (admin, paged) · `GET me` · `GET {id}` · `PUT {id}` · `GET {id}/roles` · `POST {id}/deactivate` (admin) · `POST {id}/roles/{role}` (admin) |
 | **Accounts** `/api/accounts` | `POST` · `GET my` · `GET {id}` · `GET user/{userId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/block` · `unblock` (admin) |
 | **Cards** `/api/cards` | `POST` · `GET {id}` · `GET account/{accountId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/reveal` · `GET` all (admin, paged, `?status=`) · `PUT {id}` daily limit (admin) · `POST {id}/block` · `unblock` (admin) |
-| **Transactions** `/api/transactions` | `POST transfer` · `GET` mine · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` (admin) |
+| **Transactions** `/api/transactions` | `POST transfer` · `GET` mine (paged, `?page=&pageSize=`) · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` (admin) |
 
 Errors are returned as RFC 7807 problem details (validation failures include a field-to-messages dictionary). Money is always `decimal` with at most two decimal places.
 
@@ -275,7 +275,6 @@ BankingSystem/
 - Money can only enter the bank through an administrator deposit (there is no external payment provider).
 - Admin actions are recorded in logs, not in an audit table, and an administrator cannot yet reactivate a user or remove a role.
 - Transfers have no idempotency key, so a retried network request could be sent twice.
-- Transaction history shows the 500 most recent items and is not paged for customers.
 - Behind the website, the API's per-address rate limits see the website's address; forward the client address before deploying publicly.
 - Icons and fonts load from public CDNs; self-host them for production.
 

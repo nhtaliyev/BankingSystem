@@ -21,7 +21,10 @@
 
     <div class="mb-3">
         <label asp-for="Password" class="form-label"></label>
-        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <div class="input-group">
+            <input asp-for="Password" class="form-control" autocomplete="current-password" />
+            <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
         <span asp-validation-for="Password" class="text-danger small"></span>
     </div>
 
@@ -39,4 +42,19 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const password = document.getElementById('Password');
+            const toggle = document.getElementById('togglePassword');
+            if (!password || !toggle) return;
+
+            toggle.addEventListener('click', () => {
+                const showing = password.type === 'password';
+                password.type = showing ? 'text' : 'password';
+                toggle.textContent = showing ? 'Hide' : 'Show';
+                toggle.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+                toggle.setAttribute('aria-pressed', String(showing));
+            });
+        })();
+    </script>
 }

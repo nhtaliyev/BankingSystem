@@ -498,14 +498,18 @@ a.tx-item:hover {
     .detail-list dt {
         color: var(--bank-muted);
         font-weight: 500;
+        flex: 0 0 auto;
     }
 
-\1
-overflow-wrap: anywhere;
-margin: 0;
-font-weight: 600;
-text-align: right;
-}
+    .detail-list dd {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 75%;
+        margin: 0;
+        font-weight: 600;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
 
 /* ---------- Transfer form ---------- */
 .mode-switch {

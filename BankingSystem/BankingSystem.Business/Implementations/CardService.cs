@@ -60,7 +60,6 @@ namespace BankingSystem.Business.Implementations
             EnsureCanAccessAccount(account);
             EnsureAccountIsActive(account);
 
-            // An account can only have so many live cards. Closed and expired cards do not count.
             var utcNow = UtcNow;
             var activeCards = await _cardRepository
                 .GetByExpression(asNoTracking: true, expression: c => c.AccountId == account.Id
@@ -102,7 +101,7 @@ namespace BankingSystem.Business.Implementations
 
         // admin only:
         public async Task<PagedResult<CardAdminListDto>> GetAllAsync(
-            int page = 1, int pageSize = 20, CardStatus? status = null, CancellationToken cancellationToken = default)
+            int page = 1, int pageSize = 10, CardStatus? status = null, CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
             {
@@ -111,7 +110,7 @@ namespace BankingSystem.Business.Implementations
             }
 
             if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 20;
+            if (pageSize < 1 || pageSize > 100) pageSize = 10;
 
             var query = _cardRepository.GetByExpression(asNoTracking: true);
             if (status is not null)
@@ -180,7 +179,7 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(card);
 
             if (IsExpired(card))
-                throw new BusinessValidationException($"Card with id '{id}' is expired and cannot be modified.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is expired and cannot be modified.");
 
             var oldLimit = card.DailyLimit;
 
@@ -204,13 +203,13 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(card);
 
             if (card.Status == CardStatus.Blocked)
-                throw new BusinessValidationException($"Card with id '{id}' is blocked and must be unblocked before it can be frozen.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is blocked and must be unblocked before it can be frozen.");
 
             if (IsExpired(card))
-                throw new BusinessValidationException($"Card with id '{id}' is expired and cannot be frozen.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is expired and cannot be frozen.");
 
             if (card.Status == CardStatus.Frozen)
-                throw new ConflictException($"Card with id '{id}' is already frozen.");
+                throw new ConflictException($"Card ending {card.CardNumberLast4} is already frozen.");
 
             await ChangeStatusAsync(card, CardStatus.Frozen, cancellationToken);
         }
@@ -222,10 +221,10 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(card);
 
             if (card.Status != CardStatus.Frozen)
-                throw new BusinessValidationException($"Card with id '{id}' is not frozen (current status: {card.Status}).");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is not frozen (current status: {card.Status}).");
 
             if (IsExpired(card))
-                throw new BusinessValidationException($"Card with id '{id}' is expired and cannot be unfrozen.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is expired and cannot be unfrozen.");
 
             await ChangeStatusAsync(card, CardStatus.Active, cancellationToken);
         }
@@ -239,10 +238,10 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(card);
 
             if (IsExpired(card))
-                throw new BusinessValidationException($"Card with id '{id}' is expired and cannot be blocked.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is expired and cannot be blocked.");
 
             if (card.Status == CardStatus.Blocked)
-                throw new ConflictException($"Card with id '{id}' is already blocked.");
+                throw new ConflictException($"Card ending {card.CardNumberLast4} is already blocked.");
 
             await ChangeStatusAsync(card, CardStatus.Blocked, cancellationToken);
         }
@@ -256,10 +255,10 @@ namespace BankingSystem.Business.Implementations
             EnsureNotClosed(card);
 
             if (card.Status != CardStatus.Blocked)
-                throw new BusinessValidationException($"Card with id '{id}' is not blocked (current status: {card.Status}).");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is not blocked (current status: {card.Status}).");
 
             if (IsExpired(card))
-                throw new BusinessValidationException($"Card with id '{id}' is expired and cannot be unblocked.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is expired and cannot be unblocked.");
 
             await ChangeStatusAsync(card, CardStatus.Active, cancellationToken);
         }
@@ -269,7 +268,7 @@ namespace BankingSystem.Business.Implementations
             var card = await LoadCardAsync(id, track: true, allowAdmin: true, cancellationToken);
 
             if (card.Status == CardStatus.Closed)
-                throw new ConflictException($"Card with id '{id}' is already closed.");
+                throw new ConflictException($"Card ending {card.CardNumberLast4} is already closed.");
 
             if (card.Balance != 0m)
                 throw new BusinessValidationException("Card must have a zero balance before it can be closed.");
@@ -368,7 +367,7 @@ namespace BankingSystem.Business.Implementations
         private static void EnsureNotClosed(Card card)
         {
             if (card.Status == CardStatus.Closed)
-                throw new BusinessValidationException($"Card with id '{card.Id}' is closed and cannot be modified.");
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is closed and cannot be modified.");
         }
 
         private bool IsExpired(Card card)
@@ -399,7 +398,7 @@ namespace BankingSystem.Business.Implementations
             catch (DbUpdateConcurrencyException)
             {
                 _logger.LogWarning("Concurrency conflict while saving card {CardId}", cardId);
-                throw new ConflictException($"Card with id '{cardId}' was modified by another request. Reload and try again.");
+                throw new ConflictException($"This card was modified by another request. Reload and try again.");
             }
         }
 
@@ -423,9 +422,9 @@ namespace BankingSystem.Business.Implementations
         }
 
         private static NotFoundException CardNotFound(int id) =>
-            new($"Card with id '{id}' was not found.");
+            new("Card was not found.");
 
         private static NotFoundException AccountNotFound(int id) =>
-            new($"Account with id '{id}' was not found.");
+            new("Account was not found.");
     }
 }

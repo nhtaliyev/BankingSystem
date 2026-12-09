@@ -24,7 +24,7 @@ namespace BankingSystem.MVC.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var transactions = await _transactionsApi.GetMineAsync(cancellationToken);
+            var recent = await _transactionsApi.GetMineAsync(1, 5, cancellationToken);
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 
             var openAccounts = portfolio.Accounts.Where(a => a.Status != AccountStatus.Closed).ToList();
@@ -49,7 +49,7 @@ namespace BankingSystem.MVC.Controllers
                     })
                     .ToList(),
                 ActiveCardCount = portfolio.Cards.Count(c => c.Status == CardStatus.Active),
-                RecentTransactions = transactions.Take(5).Select(t => t.ToViewModel(portfolio)).ToList()
+                RecentTransactions = recent.Items.Select(t => t.ToViewModel(portfolio)).ToList()
             });
         }
 
