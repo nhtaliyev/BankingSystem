@@ -144,7 +144,8 @@
                         <summary class="btn btn-outline-secondary btn-sm">Deposit money</summary>
                         <form asp-area="Admin" asp-controller="Accounts" asp-action="Deposit" asp-route-id="@account.Id" method="post"
                               class="d-flex flex-wrap gap-2 mt-2"
-                              onsubmit="return confirm('Put this amount into the customer account?');">
+                              onsubmit="return confirm('Put this amount into the customer account?');" data-submit-once>
+                            <input type="hidden" name="depositKey" value="@Guid.NewGuid()" />
                             <partial name="_ReturnUrl" />
                             <input name="amount" type="number" step="0.01" min="0.01" max="1000000" class="form-control form-control-sm w-auto"
                                    placeholder="Amount (@account.Currency)" required />
@@ -159,7 +160,8 @@
                         <summary class="btn btn-outline-secondary btn-sm">Withdraw money</summary>
                         <form asp-area="Admin" asp-controller="Accounts" asp-action="Withdraw" asp-route-id="@account.Id" method="post"
                               class="d-flex flex-wrap gap-2 mt-2"
-                              onsubmit="return confirm('Take this amount out of the customer account?');">
+                              onsubmit="return confirm('Take this amount out of the customer account?');" data-submit-once>
+                            <input type="hidden" name="withdrawalKey" value="@Guid.NewGuid()" />
                             <partial name="_ReturnUrl" />
                             <input name="amount" type="number" step="0.01" min="0.01" class="form-control form-control-sm w-auto"
                                    max="@account.Balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
@@ -242,3 +244,7 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/submit-once.js" asp-append-version="true"></script>
+}

@@ -23,5 +23,10 @@ namespace BankingSystem.Core.Models
         public TransactionStatus Status { get; set; }
 
         public string? Description { get; set; }
+
+        public string? InitiatedByUserId { get; set; }
+
+        // Chosen by the client for one intended payment. A user can use each key once, so a retry cannot move money again.
+        public string? IdempotencyKey { get; set; }
     }
 }

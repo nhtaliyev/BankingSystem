@@ -7,8 +7,8 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
     {
         public TransactionsApi(HttpClient http) : base(http) { }
 
-        public Task<TransactionResponse> TransferAsync(TransferRequest request, CancellationToken cancellationToken = default) =>
-            SendAsync<TransactionResponse>(HttpMethod.Post, "api/transactions/transfer", request, cancellationToken);
+        public Task<TransactionResponse> TransferAsync(TransferRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default) =>
+            SendAsync<TransactionResponse>(HttpMethod.Post, "api/transactions/transfer", request, cancellationToken, idempotencyKey);
 
         public Task<TransactionResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
             SendAsync<TransactionResponse>(HttpMethod.Get, $"api/transactions/{id}", cancellationToken: cancellationToken);
