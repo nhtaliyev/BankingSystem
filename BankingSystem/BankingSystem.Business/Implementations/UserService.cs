@@ -102,6 +102,9 @@ namespace BankingSystem.Business.Implementations
             var user = await _userManager.FindByIdAsync(id)
                 ?? throw UserNotFound(id);
 
+            if (!string.Equals(user.Email, dto.Email, StringComparison.OrdinalIgnoreCase))
+                throw new BusinessValidationException("The email address cannot be changed here.");
+
             var phoneChanged = !string.Equals(user.PhoneNumber, dto.PhoneNumber, StringComparison.Ordinal);
             if (phoneChanged)
             {

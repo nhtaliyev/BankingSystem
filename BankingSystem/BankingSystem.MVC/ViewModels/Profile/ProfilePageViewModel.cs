@@ -10,6 +10,9 @@ namespace BankingSystem.MVC.ViewModels.Profile
         public string Email { get; set; } = string.Empty;
 
         [BindNever, ValidateNever]
+        public bool EmailConfirmed { get; set; }
+
+        [BindNever, ValidateNever]
         public string BirthdayDisplay { get; set; } = string.Empty;
 
         [Required, StringLength(100)]

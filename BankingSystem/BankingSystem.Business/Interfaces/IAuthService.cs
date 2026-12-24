@@ -16,5 +16,6 @@ namespace BankingSystem.Business.Interfaces
         Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken cancellationToken = default);
 
         Task ConfirmEmailAsync(ConfirmEmailDto dto, CancellationToken cancellationToken = default);
+        Task ResendConfirmationAsync(string userId, CancellationToken cancellationToken = default);
     }
 }

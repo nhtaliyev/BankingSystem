@@ -105,5 +105,15 @@ namespace BankingSystem.API.Controllers
             await _authService.ConfirmEmailAsync(dto, cancellationToken);
             return NoContent();
         }
+
+        [HttpPost("resend-confirmation")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> ResendConfirmation(CancellationToken cancellationToken)
+        {
+            await _authService.ResendConfirmationAsync(_currentUser.UserId, cancellationToken);
+            return NoContent();
+        }
     }
 }

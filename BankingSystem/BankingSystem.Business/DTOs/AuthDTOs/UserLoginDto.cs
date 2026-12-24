@@ -8,7 +8,7 @@ namespace BankingSystem.Business.DTOs.AuthDTOs
     {
         public UserLoginDtoValidator()
         {
-            RuleFor(x => x.Email).NotNull().NotEmpty().MaximumLength(60);
+            RuleFor(x => x.Email).NotNull().NotEmpty().MaximumLength(256);
 
             RuleFor(x => x.Password).NotEmpty().NotNull();
         }

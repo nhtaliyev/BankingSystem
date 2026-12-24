@@ -37,6 +37,8 @@ namespace BankingSystem.MVC
                 .ValidateOnStart();
 
             builder.Services.AddHttpContextAccessor();
+            builder.Services.AddMemoryCache();
+            builder.Services.AddSingleton<TokenRefresher>();
             builder.Services.AddTransient<TokenHandler>();
 
             builder.Services.AddHttpClient(TokenHandler.RawClientName, ApiClientRegistration.ConfigureClient);

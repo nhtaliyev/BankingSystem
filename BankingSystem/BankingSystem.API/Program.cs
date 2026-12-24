@@ -65,7 +65,10 @@ namespace BankingSystem.API
                     opt.Lockout.AllowedForNewUsers = true;
                     opt.Lockout.MaxFailedAccessAttempts = 5;
                     opt.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-                }).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
+
+                    opt.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
+                }).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders()
+                .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName);
 
                 builder.Services.AddJwtAuthentication(builder.Configuration);
                 builder.Services.AddAuthorization();
@@ -78,6 +81,19 @@ namespace BankingSystem.API
                 builder.Services.AddOptions<CardEncryptionOptions>()
                     .Bind(builder.Configuration.GetSection("CardEncryption"))
                     .ValidateDataAnnotations()
+                    .ValidateOnStart();
+
+                builder.Services.AddOptions<EmailOptions>()
+                    .Bind(builder.Configuration.GetSection(EmailOptions.SectionName))
+                    .PostConfigure<IHostEnvironment>((options, environment) =>
+                    {
+                        if (!environment.IsDevelopment())
+                            return;
+
+                        options.Provider ??= EmailProvider.File;
+                        if (string.IsNullOrWhiteSpace(options.WebsiteUrl))
+                            options.WebsiteUrl = "https://localhost:7088";
+                    })
                     .ValidateOnStart();
 
                 builder.Services.AddBankRateLimiting();
