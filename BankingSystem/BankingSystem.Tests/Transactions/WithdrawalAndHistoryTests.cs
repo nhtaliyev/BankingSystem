@@ -32,6 +32,23 @@ namespace BankingSystem.Tests.Transactions
         }
 
         [Fact]
+        public async Task Repeating_a_withdrawal_with_the_same_key_moves_and_records_it_once()
+        {
+            var user = await Bank.AddUserAsync();
+            var admin = await Bank.AddUserAsync();
+            var account = await Bank.AddAccountAsync(user, 100m);
+            var key = Guid.NewGuid().ToString();
+
+            var results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() =>
+                Bank.AsAdminAsync<ITransactionService, TransactionGetDto>(
+                    admin, service => service.WithdrawAsync(new WithdrawalDto(account.Id, 30m, "Cash"), key)))));
+
+            Assert.Single(results.Select(t => t.Id).Distinct());
+            Assert.Equal(70m, await Bank.BalanceOfAsync(account));
+            Assert.Single((await AuditLogOfAsync(admin, user)).Items);
+        }
+
+        [Fact]
         public async Task A_refused_withdrawal_changes_and_records_nothing()
         {
             var user = await Bank.AddUserAsync();

@@ -59,9 +59,11 @@ namespace BankingSystem.API.Controllers
         [Authorize(Roles = "Admin")]
         [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<TransactionGetDto>> Withdraw(
-            [FromBody] WithdrawalDto dto, CancellationToken cancellationToken)
+            [FromBody] WithdrawalDto dto,
+            [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+            CancellationToken cancellationToken)
         {
-            var transaction = await _transactionService.WithdrawAsync(dto, cancellationToken);
+            var transaction = await _transactionService.WithdrawAsync(dto, idempotencyKey, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, transaction);
         }
 

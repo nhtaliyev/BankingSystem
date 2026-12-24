@@ -74,8 +74,8 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
         public Task DepositAsync(DepositRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default) =>
             SendAsync(HttpMethod.Post, "api/transactions/deposit", request, cancellationToken, idempotencyKey);
 
-        public Task WithdrawAsync(WithdrawalRequest request, CancellationToken cancellationToken = default) =>
-            SendAsync(HttpMethod.Post, "api/transactions/withdraw", request, cancellationToken);
+        public Task WithdrawAsync(WithdrawalRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default) =>
+            SendAsync(HttpMethod.Post, "api/transactions/withdraw", request, cancellationToken, idempotencyKey);
 
         public Task<PagedResponse<AuditEntryResponse>> GetAuditLogAsync(int page, int pageSize, string? userId, CancellationToken cancellationToken = default)
         {

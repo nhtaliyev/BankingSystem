@@ -265,7 +265,7 @@ Interactive documentation: Swagger UI at `/swagger` (Development environment). C
 | **Transactions** `/api/transactions` | `POST transfer` · `GET` mine (paged, `?page=&pageSize=`) · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` · `withdraw` (admin) |
 | **Audit** `/api/audit` | `GET` administrator actions (admin, paged, `?userId=`) |
 
-`POST transfer` and `POST deposit` accept an optional `Idempotency-Key` header (up to 64 characters, for example a GUID). Repeating a request with the same key returns the first result and moves no money; using a key again for different details returns 422 with the code `idempotency_key_reused`. Use a new key for every intended payment.
+`POST transfer`, `POST deposit` and `POST withdraw` accept an optional `Idempotency-Key` header (up to 64 characters, for example a GUID). Repeating a request with the same key returns the first result and moves no money; using a key again for different details returns 422 with the code `idempotency_key_reused`. Use a new key for every intended payment.
 
 Errors are returned as RFC 7807 problem details (validation failures include a field-to-messages dictionary). Money is always `decimal` with at most two decimal places.
 
@@ -281,7 +281,7 @@ Errors are returned as RFC 7807 problem details (validation failures include a f
 | Paying by card number | Format and Luhn check first; an unknown number returns the same error as any card that cannot receive money, so numbers cannot be probed; limited to 10 transfers per minute per user |
 | Authorization | Role-based. Admin endpoints are protected in the controller **and** again in the service. Users can only see their own accounts, cards and transactions |
 | Money integrity | PostgreSQL row versions (optimistic concurrency) protect balances; a conflicting change returns 409 instead of silently overwriting |
-| Repeated requests | Every opened transfer or deposit form carries its own idempotency key, stored with the transaction under a unique index. A double click or a retry after a lost reply moves the money once |
+| Repeated requests | Every opened transfer, deposit or withdrawal form carries its own idempotency key, stored with the transaction under a unique index. A double click or a retry after a lost reply moves the money once |
 | Web hardening | Anti-forgery tokens required on every POST, state changes are never GET, local-only return URLs, no-store caching for authenticated pages |
 | Abuse protection | Global, login and sensitive-action rate limits, counted per user once signed in and per address before that |
 | Secrets | None in the repository; user secrets locally, `.env` and environment variables in Docker |

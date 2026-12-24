@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BankingSystem.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261224085842_AuditLogAndBalanceChecks")]
+    [Migration("20261224090508_AuditLogAndBalanceChecks")]
     partial class AuditLogAndBalanceChecks
     {
         /// <inheritdoc />
@@ -305,6 +305,13 @@ namespace BankingSystem.Data.Migrations
                     b.Property<int?>("FromCardId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("InitiatedByUserId")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -336,6 +343,10 @@ namespace BankingSystem.Data.Migrations
                     b.HasIndex("ToAccountId");
 
                     b.HasIndex("ToCardId");
+
+                    b.HasIndex("InitiatedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
                     b.ToTable("Transactions", t =>
                         {

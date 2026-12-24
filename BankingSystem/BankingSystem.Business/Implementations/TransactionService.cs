@@ -316,7 +316,8 @@ namespace BankingSystem.Business.Implementations
         }
 
         // Admin only:
-        public async Task<TransactionGetDto> WithdrawAsync(WithdrawalDto dto, CancellationToken cancellationToken = default)
+        public async Task<TransactionGetDto> WithdrawAsync(
+            WithdrawalDto dto, string? idempotencyKey = null, CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
             {
@@ -327,11 +328,29 @@ namespace BankingSystem.Business.Implementations
                 throw new ForbiddenException("This action requires the Admin role.");
             }
 
+            EnsureValidKey(idempotencyKey);
+
             if (dto.Amount <= 0)
                 throw new BadRequestException("Amount must be greater than zero.");
             if (decimal.Round(dto.Amount, MoneyDecimals) != dto.Amount)
                 throw new BadRequestException($"Amount can have at most {MoneyDecimals} decimal places.");
 
+            var transaction = await ExecuteOnceAsync(
+                _currentUser.UserId,
+                idempotencyKey,
+                isSameRequest: t => t.Type == TransactionType.Withdrawal
+                                 && t.FromAccountId == dto.AccountId
+                                 && t.Amount == dto.Amount
+                                 && t.Description == dto.Description,
+                execute: () => ExecuteWithdrawalAsync(dto, idempotencyKey, cancellationToken),
+                cancellationToken);
+
+            return _mapper.Map<TransactionGetDto>(transaction);
+        }
+
+        private async Task<Transaction> ExecuteWithdrawalAsync(
+            WithdrawalDto dto, string? idempotencyKey, CancellationToken cancellationToken)
+        {
             var account = await _accountRepository.GetByIdAsync(dto.AccountId, cancellationToken)
                 ?? throw new NotFoundException("Account was not found.");
 
@@ -355,6 +374,8 @@ namespace BankingSystem.Business.Implementations
                 Type = TransactionType.Withdrawal,
                 Status = TransactionStatus.Completed,
                 Description = dto.Description,
+                InitiatedByUserId = _currentUser.UserId,
+                IdempotencyKey = idempotencyKey,
                 CreatedTime = now,
                 UpdatedTime = now
             };
@@ -379,7 +400,7 @@ namespace BankingSystem.Business.Implementations
                 "Withdrawal {TransactionId} completed: {Amount} {Currency} from account {AccountId} by admin {AdminId}",
                 transaction.Id, transaction.Amount, transaction.Currency, account.Id, _currentUser.UserId);
 
-            return _mapper.Map<TransactionGetDto>(transaction);
+            return transaction;
         }
 
         private Task RecordCashMovementAsync(

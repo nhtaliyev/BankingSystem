@@ -33,27 +33,33 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
                 $"Deposited {amount:N2}.");
 
         [HttpPost]
-        public Task<IActionResult> Withdraw(int id, decimal amount, string? description, string? returnUrl, CancellationToken cancellationToken) =>
+        public Task<IActionResult> Withdraw(int id, decimal amount, string? description, Guid withdrawalKey, string? returnUrl, CancellationToken cancellationToken) =>
             ExecuteAsync(
                 returnUrl,
-                () => _adminApi.WithdrawAsync(
+                () => WithdrawOnceAsync(
                     new WithdrawalRequest(id, amount, string.IsNullOrWhiteSpace(description) ? null : description.Trim()),
-                    cancellationToken),
+                    withdrawalKey, cancellationToken),
                 $"Withdrew {amount:N2}.");
 
-        private async Task DepositOnceAsync(DepositRequest request, Guid depositKey, CancellationToken cancellationToken)
+        private Task DepositOnceAsync(DepositRequest request, Guid depositKey, CancellationToken cancellationToken) =>
+            MoveOnceAsync(depositKey, "deposit", () => _adminApi.DepositAsync(request, depositKey, cancellationToken));
+
+        private Task WithdrawOnceAsync(WithdrawalRequest request, Guid withdrawalKey, CancellationToken cancellationToken) =>
+            MoveOnceAsync(withdrawalKey, "withdrawal", () => _adminApi.WithdrawAsync(request, withdrawalKey, cancellationToken));
+
+        private static async Task MoveOnceAsync(Guid key, string kind, Func<Task> apiCall)
         {
-            if (depositKey == Guid.Empty)
+            if (key == Guid.Empty)
                 throw new ApiException(HttpStatusCode.BadRequest, "This form has expired. Please try again.");
 
             try
             {
-                await _adminApi.DepositAsync(request, depositKey, cancellationToken);
+                await apiCall();
             }
             catch (ApiException ex) when (ex.IsOutcomeUnknown)
             {
                 throw new ApiException(HttpStatusCode.UnprocessableEntity,
-                    "We could not confirm whether the deposit went through. Check the balance before you try again.", ex);
+                    $"We could not confirm whether the {kind} went through. Check the balance before you try again.", ex);
             }
         }
     }
