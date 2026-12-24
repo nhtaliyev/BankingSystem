@@ -116,6 +116,9 @@ namespace BankingSystem.Business.Implementations
             if (!isSelf)
                 await EnsureCanManageAsync(user);
 
+            if (!string.Equals(user.Email, dto.Email, StringComparison.OrdinalIgnoreCase))
+                throw new BusinessValidationException("The email address cannot be changed here.");
+
             var phoneChanged = !string.Equals(user.PhoneNumber, dto.PhoneNumber, StringComparison.Ordinal);
             if (phoneChanged)
             {

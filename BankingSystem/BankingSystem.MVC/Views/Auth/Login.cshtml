@@ -24,9 +24,12 @@
         <span asp-validation-for="Password" class="text-danger"></span>
     </div>
 
-    <div class="form-check mb-4">
-        <input asp-for="RememberMe" class="form-check-input" />
-        <label asp-for="RememberMe" class="form-check-label"></label>
+    <div class="d-flex justify-content-between mb-4">
+        <div class="form-check">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label"></label>
+        </div>
+        <a asp-action="ForgotPassword">Forgot password?</a>
     </div>
 
     <button type="submit" class="btn btn-primary w-100">Log in</button>

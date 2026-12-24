@@ -18,6 +18,17 @@
                 <div class="mb-3">
                     <label class="form-label" for="profile-email">Email</label>
                     <input id="profile-email" class="form-control" value="@Model.Email" disabled />
+                    @if (Model.EmailConfirmed)
+                    {
+                        <div class="form-text"><i class="bi bi-check-circle" aria-hidden="true"></i> Confirmed</div>
+                    }
+                    else
+                    {
+                        <div class="form-text">
+                            Not confirmed yet.
+                            <button type="submit" form="resendConfirmation" class="btn btn-link p-0 align-baseline fw-normal">Send the confirmation email again</button>
+                        </div>
+                    }
                 </div>
 
                 <div class="mb-3">
@@ -35,11 +46,14 @@
                 <div class="mb-4">
                     <label asp-for="PhoneNumber" class="form-label"></label>
                     <input asp-for="PhoneNumber" class="form-control" type="tel" autocomplete="tel" />
+                    <div class="form-text">If you change your phone number, you will be asked to log in again.</div>
                     <span asp-validation-for="PhoneNumber" class="text-danger"></span>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Save changes</button>
             </form>
+
+            <form id="resendConfirmation" asp-action="ResendConfirmation" method="post"></form>
         </div>
     </div>
 

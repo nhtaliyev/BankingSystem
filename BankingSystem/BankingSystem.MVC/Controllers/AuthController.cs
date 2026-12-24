@@ -82,7 +82,7 @@ public class AuthController : Controller
                     model.Birthday!.Value),
                 cancellationToken);
 
-            TempData["SuccessMessage"] = "Your account has been created. You can log in now.";
+            TempData["SuccessMessage"] = "Your account has been created and you can log in now. We also sent you an email to confirm your address.";
             return RedirectToAction(nameof(Login));
         }
         catch (ApiException ex)
@@ -106,6 +106,96 @@ public class AuthController : Controller
 
         await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
+
+    [HttpPost, AllowAnonymous]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        try
+        {
+            await _authApi.ForgotPasswordAsync(new ForgotPasswordRequest(model.Email), cancellationToken);
+            return RedirectToAction(nameof(ForgotPasswordSent));
+        }
+        catch (ApiException ex)
+        {
+            ModelState.AddApiErrors(ex);
+            return View(model);
+        }
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ForgotPasswordSent() => View();
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ResetPassword(string? email, string? token)
+    {
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(token))
+        {
+            TempData["ErrorMessage"] = "This link is incomplete. Ask for a new one.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+
+        ModelState.Clear();
+        return View(new ResetPasswordViewModel { Email = email, Token = token });
+    }
+
+    [HttpPost, AllowAnonymous]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        try
+        {
+            await _authApi.ResetPasswordAsync(
+                new ResetPasswordRequest(model.Email, model.Token, model.NewPassword, model.ConfirmNewPassword),
+                cancellationToken);
+        }
+        catch (ApiException ex)
+        {
+            ModelState.AddApiErrors(ex);
+            return View(model);
+        }
+
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        TempData["SuccessMessage"] = "Your password has been changed. You can log in now.";
+        return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ConfirmEmail(string? userId, string? token)
+    {
+        if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(token))
+        {
+            TempData["ErrorMessage"] = "This link is incomplete. Log in and ask for a new one on your profile page.";
+            return RedirectToAction(nameof(Login));
+        }
+
+        return View(new ConfirmEmailViewModel { UserId = userId, Token = token });
+    }
+
+    [HttpPost, AllowAnonymous]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailViewModel model, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _authApi.ConfirmEmailAsync(new ConfirmEmailRequest(model.UserId, model.Token), cancellationToken);
+            TempData["SuccessMessage"] = "Your email address is confirmed.";
+        }
+        catch (ApiException ex) when (ex.IsBusinessRuleViolation)
+        {
+            TempData["ErrorMessage"] = "This link is not valid any more. Log in and ask for a new one on your profile page.";
+        }
+
+        return User.Identity?.IsAuthenticated == true
+            ? RedirectToAction("Index", "Profile")
+            : RedirectToAction(nameof(Login));
     }
 
     [HttpGet, AllowAnonymous]

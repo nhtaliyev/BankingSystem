@@ -79,14 +79,14 @@ namespace BankingSystem.API.Extensions
                             if (user is null
                                 || tokenStamp is null
                                 || user.SecurityStamp != tokenStamp
-                                || await userManager.IsLockedOutAsync(user))
+                                || user.IsDeactivated)
                             {
                                 var logger = context.HttpContext.RequestServices
                                     .GetRequiredService<ILoggerFactory>()
                                     .CreateLogger("BankingSystem.API.JwtBearer");
 
                                 logger.LogWarning(
-                                    "Rejected a valid-looking token for user {UserId}: user missing, locked out, or security stamp changed",
+                                    "Rejected a valid-looking token for user {UserId}: user missing, deactivated, or security stamp changed",
                                     userId);
 
                                 context.Fail("The token is no longer valid.");

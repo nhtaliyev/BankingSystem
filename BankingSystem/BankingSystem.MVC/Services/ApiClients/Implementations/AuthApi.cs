@@ -15,4 +15,16 @@ public class AuthApi : ApiClientBase, IAuthApi
 
     public Task LogoutAsync(CancellationToken cancellationToken = default) =>
         SendAsync(HttpMethod.Post, "api/auth/logout", cancellationToken: cancellationToken);
+
+    public Task ForgotPasswordAsync(ForgotPasswordRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Post, "api/auth/forgot-password", request, cancellationToken);
+
+    public Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Post, "api/auth/reset-password", request, cancellationToken);
+
+    public Task ConfirmEmailAsync(ConfirmEmailRequest request, CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Post, "api/auth/confirm-email", request, cancellationToken);
+
+    public Task ResendConfirmationAsync(CancellationToken cancellationToken = default) =>
+        SendAsync(HttpMethod.Post, "api/auth/resend-confirmation", cancellationToken: cancellationToken);
 }

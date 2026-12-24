@@ -30,6 +30,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 **Customers**
 
 - Register, log in (with account lockout), log out; secure sessions with automatic token refresh
+- Reset a forgotten password and confirm the email address through emailed links
 - Open accounts in **AZN, USD or EUR**; freeze, unfreeze and close them
 - Issue cards on an account; freeze, unfreeze and close them
 - Reveal a card number on demand (one-time view, hidden again after 30 seconds)
@@ -190,6 +191,11 @@ dotnet run --project BankingSystem.MVC --launch-profile https   # https://localh
 | `Cards:DefaultDailyLimit` | API | Daily limit given to every new card (`appsettings.json`, default 1000) |
 | `Database:MigrateOnStartup` | API | `true` applies pending EF migrations at startup |
 | `Seed:AdminEmail`, `Seed:AdminPassword`, `Seed:AdminFullName` | API | Creates the first administrator if it does not exist yet |
+| `Email:Provider` | API | `Smtp`, `File` (saves each email as an `.html` file) or `None`. Default: `File` in Development, `None` elsewhere |
+| `Email:WebsiteUrl` | API | Public address of the website, used in emailed links. Default in Development: `https://localhost:7088` |
+| `Email:FromAddress`, `Email:FromName` | API | Sender of the emails |
+| `Email:FileDirectory` | API | Folder for the `File` provider (default `dev-emails`, inside the API's folder) |
+| `Email:Smtp:Host`, `Port`, `Username`, `Password`, `Security` | API | SMTP server. Port defaults to 587; `Security` is `StartTls` (default), `SslOnConnect` or `None` (local testing only) |
 | `Cors:AllowedOrigins` | API | Only needed if a browser frontend calls the API directly |
 | `ForwardedHeaders:TrustedNetworks` | API | Networks the website may call from, such as `172.16.0.0/12` (a list; use `ForwardedHeaders__TrustedNetworks__0` in the environment). The API then applies its per-address limits to the visitor instead of the website. The same machine is always trusted |
 | `Api:BaseUrl` | MVC | Address of the API (`appsettings.json`, default `https://localhost:7139/`) |
@@ -197,6 +203,23 @@ dotnet run --project BankingSystem.MVC --launch-profile https   # https://localh
 Environment variables use `__` instead of `:` (for example `CardEncryption__HashKey`).
 
 > **Changing the card keys later makes existing cards unreadable** (they are encrypted and looked up with these keys). Reset the database if you rotate them during development.
+
+### Emails
+
+In Development nothing needs to be configured: each email is saved to `BankingSystem.API/dev-emails/`. Open the file in a browser and click the link.
+
+To send real emails, use any provider that offers SMTP and keep its credentials out of the repository:
+
+```bash
+dotnet user-secrets set "Email:Provider" "Smtp" --project BankingSystem.API
+dotnet user-secrets set "Email:WebsiteUrl" "https://localhost:7088" --project BankingSystem.API
+dotnet user-secrets set "Email:FromAddress" "no-reply@your-domain.com" --project BankingSystem.API
+dotnet user-secrets set "Email:Smtp:Host" "<smtp host>" --project BankingSystem.API
+dotnet user-secrets set "Email:Smtp:Username" "<username>" --project BankingSystem.API
+dotnet user-secrets set "Email:Smtp:Password" "<password>" --project BankingSystem.API
+```
+
+Outside Development, the API starts without a provider but logs an error, because customers cannot reset a password until one is set.
 
 ## Using the application
 
@@ -216,7 +239,7 @@ Interactive documentation: Swagger UI at `/swagger` (Development environment). C
 
 | Area | Endpoints |
 |---|---|
-| **Auth** `/api/auth` | `POST register` · `login` · `refresh` · `logout` · `change-password` · `forgot-password` · `reset-password` · `confirm-email` |
+| **Auth** `/api/auth` | `POST register` · `login` · `refresh` · `logout` · `change-password` · `forgot-password` · `reset-password` · `confirm-email` · `resend-confirmation` |
 | **Users** `/api/users` | `GET` list (admin, paged, `?search=`) · `GET me` · `GET {id}` · `PUT {id}` · `GET {id}/roles` · `POST {id}/deactivate` · `reactivate` (admin) · `POST` and `DELETE {id}/roles/{role}` (super admin) |
 | **Accounts** `/api/accounts` | `POST` · `GET my` · `GET {id}` · `GET user/{userId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/block` · `unblock` (admin) |
 | **Cards** `/api/cards` | `POST` · `GET my` · `GET {id}` · `GET account/{accountId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/reveal` · `GET` all (admin, paged, `?status=`) · `PUT {id}` daily limit (admin) · `POST {id}/block` · `unblock` (admin) |
@@ -230,6 +253,7 @@ Errors are returned as RFC 7807 problem details (validation failures include a f
 | Concern | What the project does |
 |---|---|
 | Passwords | ASP.NET Identity, minimum 10 characters with complexity rules; lockout for 15 minutes after 5 failed attempts |
+| Account recovery | Reset links work once and for 1 hour, confirmation links for 24 hours. "Forgot password" gives the same answer whether or not the email is registered, and sends at most one link per minute to an account |
 | Sessions | JWT access token (30 min) plus refresh token (7 days) that rotates on every refresh. The MVC keeps both inside an encrypted, `HttpOnly`, `Secure`, `SameSite=Strict` cookie, never in JavaScript-readable storage |
 | Card numbers | Encrypted with **AES-256-GCM** (versioned payload). Only the last four digits are stored in clear. A keyed **HMAC-SHA256** hash allows looking a card up by its number without decrypting anything |
 | Revealing a card | `POST` only, rate limited to 5 per minute per user, response is never cached, and the page hides the number again after 30 seconds |
@@ -274,7 +298,8 @@ BankingSystem/
 
 ## Known limitations and roadmap
 
-- **No e-mail delivery yet.** Password reset and e-mail confirmation tokens are generated but never sent.
+- Customers can log in before they confirm their email address; the profile page shows whether it is confirmed.
+- Emails wait in memory until they are sent, so any still waiting when the API stops are lost. The customer can ask for a new link.
 - **No automated tests yet.** The transaction rules (limits, currency, concurrency) are the first candidates.
 - Money can only enter the bank through an administrator deposit (there is no external payment provider).
 - Transfers have no idempotency key, so a retried network request could be sent twice.
