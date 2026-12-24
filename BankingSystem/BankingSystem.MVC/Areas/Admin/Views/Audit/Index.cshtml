@@ -1,0 +1,54 @@
+@model AuditLogViewModel
+@{
+    ViewData["Title"] = "Audit log";
+}
+
+<div class="container-fluid pt-4 px-4">
+    <div class="bg-light rounded p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+            <h6 class="mb-0">Audit log</h6>
+            @if (!string.IsNullOrWhiteSpace(Model.UserId))
+            {
+                <span class="d-flex gap-2">
+                    <a asp-controller="Customers" asp-action="Details" asp-route-id="@Model.UserId" class="btn btn-sm btn-outline-secondary">Back to customer</a>
+                    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Show everyone</a>
+                </span>
+            }
+        </div>
+
+        @if (Model.Entries.Items.Count == 0)
+        {
+            <div class="text-muted">No administrator actions have been recorded yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table text-start align-middle table-bordered table-hover mb-0">
+                    <thead>
+                        <tr class="text-dark">
+                            <th scope="col">Date</th>
+                            <th scope="col">Administrator</th>
+                            <th scope="col">Action</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var entry in Model.Entries.Items)
+                        {
+                            <tr>
+                                <td class="text-nowrap">@entry.CreatedAtDisplay</td>
+                                <td><a asp-controller="Customers" asp-action="Details" asp-route-id="@entry.ActorUserId">@entry.ActorName</a></td>
+                                <td>@entry.ActionDisplay</td>
+                                <td><a asp-controller="Customers" asp-action="Details" asp-route-id="@entry.TargetUserId">@entry.TargetName</a></td>
+                                <td>@entry.Details</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <partial name="_Pager" model="Model.Entries" />
+    </div>
+</div>

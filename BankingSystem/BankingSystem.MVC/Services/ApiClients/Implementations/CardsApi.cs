@@ -10,6 +10,9 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
         public Task<CardResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
             SendAsync<CardResponse>(HttpMethod.Get, $"api/cards/{id}", cancellationToken: cancellationToken);
 
+        public async Task<IReadOnlyList<CardResponse>> GetMineAsync(CancellationToken cancellationToken = default) =>
+            await SendAsync<List<CardResponse>>(HttpMethod.Get, "api/cards/my", cancellationToken: cancellationToken);
+
         public async Task<IReadOnlyList<CardResponse>> GetByAccountAsync(int accountId, CancellationToken cancellationToken = default) =>
             await SendAsync<List<CardResponse>>(HttpMethod.Get, $"api/cards/account/{accountId}", cancellationToken: cancellationToken);
 

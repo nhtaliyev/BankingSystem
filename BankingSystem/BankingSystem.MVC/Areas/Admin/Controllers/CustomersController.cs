@@ -19,16 +19,17 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(int page = 1, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> Index(int page = 1, string? search = null, CancellationToken cancellationToken = default)
         {
             if (page < 1)
                 page = 1;
 
-            var result = await _adminApi.GetUsersAsync(page, PageSize, cancellationToken);
+            var result = await _adminApi.GetUsersAsync(page, PageSize, search, cancellationToken);
 
             return View(new CustomerListViewModel
             {
-                Customers = result.ToPagedResult(user => user.ToViewModel())
+                Customers = result.ToPagedResult(user => user.ToViewModel()),
+                Search = search
             });
         }
 
@@ -90,12 +91,12 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
         [HttpPost]
         [Authorize(Roles = RoleNames.SuperAdmin)]
         public Task<IActionResult> MakeAdmin(string id, string? returnUrl, CancellationToken cancellationToken) =>
-            ExecuteAsync(returnUrl, () => _adminApi.AssignRoleAsync(id, RoleNames.Admin, cancellationToken), "The customer is now an administrator.");
+            ExecuteAsync(returnUrl, () => _adminApi.AssignRoleAsync(id, RoleNames.Admin, cancellationToken), "The customer is now an administrator. The admin area appears the next time they log in.");
 
         [HttpPost]
         [Authorize(Roles = RoleNames.SuperAdmin)]
         public Task<IActionResult> RemoveAdmin(string id, string? returnUrl, CancellationToken cancellationToken) =>
             ExecuteAsync(returnUrl, () => _adminApi.RemoveRoleAsync(id, RoleNames.Admin, cancellationToken),
-                "The Admin role has been removed. It takes effect within 30 minutes at most, when the user's session is renewed.");
+                "The Admin role has been removed and the user has been signed out.");
     }
 }

@@ -17,7 +17,7 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var customers = await _adminApi.GetUsersAsync(1, 1, cancellationToken);
+            var customers = await _adminApi.GetUsersAsync(1, 1, cancellationToken: cancellationToken);
             var cards = await _adminApi.GetCardsAsync(1, 1, null, cancellationToken);
             var transactions = await _adminApi.GetTransactionsAsync(1, 5, null, null, cancellationToken);
 

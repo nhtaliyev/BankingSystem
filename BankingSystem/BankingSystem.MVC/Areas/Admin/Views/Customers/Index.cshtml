@@ -10,9 +10,19 @@
             <span class="text-muted">@Model.Customers.TotalCount in total</span>
         </div>
 
+        <form method="get" class="d-flex flex-wrap gap-2 mb-4" role="search">
+            <input type="search" name="search" value="@Model.Search" maxlength="100" class="form-control w-auto flex-grow-1"
+                   placeholder="Name, email or phone" aria-label="Search customers" />
+            <button type="submit" class="btn btn-primary">Search</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search))
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+            }
+        </form>
+
         @if (Model.Customers.Items.Count == 0)
         {
-            <div class="text-muted">There are no customers.</div>
+            <div class="text-muted">@(string.IsNullOrWhiteSpace(Model.Search) ? "There are no customers." : "No customers match.")</div>
         }
         else
         {

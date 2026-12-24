@@ -33,6 +33,11 @@
                 <div><dt>Daily limit <span class="text-muted fw-normal">(set by the bank)</span></dt><dd>@Model.DailyLimit.ToString("N2")</dd></div>
             </dl>
 
+            @if (Model.CloseReturnsBalance)
+            {
+                <p class="text-muted small mb-0">This card has expired. Close it to move its balance back to your account.</p>
+            }
+
             <div class="d-flex flex-wrap gap-2 mt-4">
                 @if (Model.CanReveal && Model.RevealedNumber is null)
                 {
@@ -55,7 +60,7 @@
                 @if (Model.CanClose)
                 {
                     <form asp-action="Close" asp-route-id="@Model.Id" method="post"
-                          onsubmit="return confirm('Close this card? This cannot be undone.');">
+                          onsubmit="return confirm('@(Model.CloseReturnsBalance ? "Close this expired card? Its balance goes back to the account." : "Close this card? This cannot be undone.")');">
                         <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Close card</button>
                     </form>
                 }

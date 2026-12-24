@@ -29,5 +29,14 @@ namespace BankingSystem.MVC.Areas.Admin.Controllers
                     new DepositRequest(id, amount, string.IsNullOrWhiteSpace(description) ? null : description.Trim()),
                     cancellationToken),
                 $"Deposited {amount:N2}.");
+
+        [HttpPost]
+        public Task<IActionResult> Withdraw(int id, decimal amount, string? description, string? returnUrl, CancellationToken cancellationToken) =>
+            ExecuteAsync(
+                returnUrl,
+                () => _adminApi.WithdrawAsync(
+                    new WithdrawalRequest(id, amount, string.IsNullOrWhiteSpace(description) ? null : description.Trim()),
+                    cancellationToken),
+                $"Withdrew {amount:N2}.");
     }
 }
