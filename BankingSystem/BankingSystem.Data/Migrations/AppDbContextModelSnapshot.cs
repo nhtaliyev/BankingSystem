@@ -302,6 +302,13 @@ namespace BankingSystem.Data.Migrations
                     b.Property<int?>("FromCardId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("InitiatedByUserId")
+                        .HasColumnType("text");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
 
@@ -333,6 +340,10 @@ namespace BankingSystem.Data.Migrations
                     b.HasIndex("ToAccountId");
 
                     b.HasIndex("ToCardId");
+
+                    b.HasIndex("InitiatedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
                     b.ToTable("Transactions", t =>
                         {

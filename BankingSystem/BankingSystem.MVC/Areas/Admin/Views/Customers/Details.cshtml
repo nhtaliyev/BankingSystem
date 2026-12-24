@@ -115,7 +115,8 @@
                     <summary class="btn btn-sm btn-light">Deposit money</summary>
                     <form asp-area="Admin" asp-controller="Accounts" asp-action="Deposit" asp-route-id="@account.Id" method="post"
                           class="d-flex flex-wrap gap-2 mt-2"
-                          data-confirm="Deposit this amount into account @account.AccountNumber?" data-confirm-label="Deposit">
+                          data-confirm="Deposit this amount into account @account.AccountNumber?" data-confirm-label="Deposit" data-submit-once>
+                        <input type="hidden" name="depositKey" value="@Guid.NewGuid()" />
                         <partial name="_ReturnUrl" />
                         <div class="input-group input-group-sm w-auto">
                             <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="1000000" class="form-control"
@@ -133,7 +134,7 @@
                     <summary class="btn btn-sm btn-light">Withdraw money</summary>
                     <form asp-area="Admin" asp-controller="Accounts" asp-action="Withdraw" asp-route-id="@account.Id" method="post"
                           class="d-flex flex-wrap gap-2 mt-2"
-                          data-confirm="Withdraw this amount from account @account.AccountNumber?" data-confirm-label="Withdraw">
+                          data-confirm="Withdraw this amount from account @account.AccountNumber?" data-confirm-label="Withdraw" data-submit-once>
                         <partial name="_ReturnUrl" />
                         <div class="input-group input-group-sm w-auto">
                             <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="@account.Balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
@@ -198,4 +199,8 @@
             </div>
         }
     </section>
+}
+
+@section Scripts {
+    <script src="~/js/submit-once.js" asp-append-version="true"></script>
 }

@@ -11,14 +11,16 @@ public abstract class ApiClientBase
 
     protected HttpClient Http { get; }
 
-    protected async Task SendAsync(HttpMethod method, string url, object? body = null, CancellationToken cancellationToken = default)
+    protected async Task SendAsync(HttpMethod method, string url, object? body = null, CancellationToken cancellationToken = default,
+        Guid? idempotencyKey = null)
     {
-        using var response = await SendCoreAsync(method, url, body, cancellationToken);
+        using var response = await SendCoreAsync(method, url, body, idempotencyKey, cancellationToken);
     }
 
-    protected async Task<T> SendAsync<T>(HttpMethod method, string url, object? body = null, CancellationToken cancellationToken = default)
+    protected async Task<T> SendAsync<T>(HttpMethod method, string url, object? body = null, CancellationToken cancellationToken = default,
+        Guid? idempotencyKey = null)
     {
-        using var response = await SendCoreAsync(method, url, body, cancellationToken);
+        using var response = await SendCoreAsync(method, url, body, idempotencyKey, cancellationToken);
         try
         {
             var result = await response.Content.ReadFromJsonAsync<T>(cancellationToken);
@@ -30,11 +32,14 @@ public abstract class ApiClientBase
         }
     }
 
-    private async Task<HttpResponseMessage> SendCoreAsync(HttpMethod method, string url, object? body, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> SendCoreAsync(
+        HttpMethod method, string url, object? body, Guid? idempotencyKey, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(method, url);
         if (body is not null)
             request.Content = JsonContent.Create(body);
+        if (idempotencyKey is not null)
+            request.Headers.Add("Idempotency-Key", idempotencyKey.Value.ToString());
 
         HttpResponseMessage response;
         try

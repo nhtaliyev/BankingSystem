@@ -15,6 +15,9 @@ namespace BankingSystem.API.Controllers
     [Produces("application/json")]
     public class TransactionsController : ControllerBase
     {
+        // Optional. Sending the same key again returns the first result instead of moving the money twice.
+        private const string IdempotencyKeyHeader = "Idempotency-Key";
+
         private readonly ITransactionService _transactionService;
         private readonly ICurrentUserService _currentUser;
 
@@ -32,9 +35,11 @@ namespace BankingSystem.API.Controllers
         [EnableRateLimiting(RateLimitPolicies.Transfer)]
         [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<TransactionGetDto>> Transfer(
-            [FromBody] TransactionCreateDto dto, CancellationToken cancellationToken)
+            [FromBody] TransactionCreateDto dto,
+            [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+            CancellationToken cancellationToken)
         {
-            var transaction = await _transactionService.TransferAsync(CallerId, dto, cancellationToken);
+            var transaction = await _transactionService.TransferAsync(CallerId, dto, idempotencyKey, cancellationToken);
             return CreatedAtAction(nameof(GetById), new { id = transaction.Id }, transaction);
         }
 
@@ -42,9 +47,11 @@ namespace BankingSystem.API.Controllers
         [Authorize(Roles = "Admin")]
         [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
         public async Task<ActionResult<TransactionGetDto>> Deposit(
-            [FromBody] DepositDto dto, CancellationToken cancellationToken)
+            [FromBody] DepositDto dto,
+            [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+            CancellationToken cancellationToken)
         {
-            var transaction = await _transactionService.DepositAsync(dto, cancellationToken);
+            var transaction = await _transactionService.DepositAsync(dto, idempotencyKey, cancellationToken);
             return StatusCode(StatusCodes.Status201Created, transaction);
         }
 

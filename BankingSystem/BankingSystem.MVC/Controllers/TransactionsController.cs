@@ -82,6 +82,12 @@ namespace BankingSystem.MVC.Controllers
                     ModelState.AddModelError(nameof(model.To), "Source and destination cannot be the same.");
             }
 
+            if (model.TransferKey == Guid.Empty)
+            {
+                RenewTransferKey(model);
+                ModelState.AddModelError(string.Empty, "This form has expired. Check the details and press Send again.");
+            }
+
             if (!ModelState.IsValid)
                 return Redisplay(model, portfolio);
 
@@ -105,10 +111,23 @@ namespace BankingSystem.MVC.Controllers
 
             try
             {
-                var transaction = await _transactionsApi.TransferAsync(request, cancellationToken);
+                var transaction = await _transactionsApi.TransferAsync(request, model.TransferKey, cancellationToken);
 
                 TempData["SuccessMessage"] = "Transfer completed.";
                 return RedirectToAction(nameof(Details), new { id = transaction.Id });
+            }
+            catch (ApiException ex) when (ex.IsIdempotencyKeyReused)
+            {
+                RenewTransferKey(model);
+                ModelState.AddModelError(string.Empty,
+                    "An earlier transfer from this form already went through. Check your transactions first. To send this one as well, press Send again.");
+                return Redisplay(model, portfolio);
+            }
+            catch (ApiException ex) when (ex.IsOutcomeUnknown)
+            {
+                ModelState.AddModelError(string.Empty,
+                    "We could not confirm whether your transfer went through. Press Send again to check: with the same details, the money is sent only once.");
+                return Redisplay(model, portfolio);
             }
             catch (ApiException ex) when (ex.IsBusinessRuleViolation)
             {
@@ -120,6 +139,13 @@ namespace BankingSystem.MVC.Controllers
                 ModelState.AddModelError(string.Empty, "Too many transfer attempts. Please wait a minute and try again.");
                 return Redisplay(model, portfolio);
             }
+        }
+
+        // The tag helpers prefer the posted value over the model, so the posted key has to go.
+        private void RenewTransferKey(TransferViewModel model)
+        {
+            model.TransferKey = Guid.NewGuid();
+            ModelState.Remove(nameof(model.TransferKey));
         }
 
         private IActionResult Redisplay(TransferViewModel model, UserPortfolio portfolio)

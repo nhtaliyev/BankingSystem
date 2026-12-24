@@ -19,7 +19,7 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
         Task<IReadOnlyList<AccountResponse>> GetAccountsOfUserAsync(string userId, CancellationToken cancellationToken = default);
         Task BlockAccountAsync(int accountId, CancellationToken cancellationToken = default);
         Task UnblockAccountAsync(int accountId, CancellationToken cancellationToken = default);
-        Task DepositAsync(DepositRequest request, CancellationToken cancellationToken = default);
+        Task DepositAsync(DepositRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default);
         Task WithdrawAsync(WithdrawalRequest request, CancellationToken cancellationToken = default);
 
         Task<PagedResponse<AuditEntryResponse>> GetAuditLogAsync(int page, int pageSize, string? userId, CancellationToken cancellationToken = default);

@@ -18,7 +18,8 @@
         }
         else
         {
-            <form asp-action="Create" method="post" autocomplete="off">
+            <form asp-action="Create" method="post" autocomplete="off" data-submit-once>
+                <input type="hidden" asp-for="TransferKey" />
                 <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
                 <div class="mb-4">
@@ -110,5 +111,6 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/submit-once.js" asp-append-version="true"></script>
     <script src="~/js/transfer.js" asp-append-version="true"></script>
 }

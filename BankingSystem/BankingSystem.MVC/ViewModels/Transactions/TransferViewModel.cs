@@ -21,6 +21,10 @@ namespace BankingSystem.MVC.ViewModels.Transactions
 
     public class TransferViewModel : IValidatableObject
     {
+        // Identifies this one payment. It stays the same while the form is corrected or sent again, so the bank moves the
+        // money once; opening the form again gives a new key, so the same amount can be sent on purpose.
+        public Guid TransferKey { get; set; } = Guid.NewGuid();
+
         [Required(ErrorMessage = "Choose where the money comes from")]
         [Display(Name = "From")]
         public string? From { get; set; }
