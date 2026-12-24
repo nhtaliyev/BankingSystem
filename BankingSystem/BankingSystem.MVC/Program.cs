@@ -38,8 +38,10 @@ namespace BankingSystem.MVC
 
             builder.Services.AddHttpContextAccessor();
             builder.Services.AddTransient<TokenHandler>();
+            builder.Services.AddTransient<ClientAddressHandler>();
 
-            builder.Services.AddHttpClient(TokenHandler.RawClientName, ApiClientRegistration.ConfigureClient);
+            builder.Services.AddHttpClient(TokenHandler.RawClientName, ApiClientRegistration.ConfigureClient)
+                .AddHttpMessageHandler<ClientAddressHandler>();
 
             builder.Services.AddApiClient<IAuthApi, AuthApi>();
             builder.Services.AddApiClient<IProfileApi, ProfileApi>();
@@ -80,6 +82,8 @@ namespace BankingSystem.MVC
                 SupportedCultures = [enUs],
                 SupportedUICultures = [enUs]
             });
+
+            app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 
             app.UseRouting();
 

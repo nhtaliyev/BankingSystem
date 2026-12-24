@@ -33,6 +33,10 @@
                 <div><dt>Account</dt><dd><a asp-controller="Accounts" asp-action="Details" asp-route-id="@Model.AccountId">@(Model.AccountNumber ?? "Open account")</a></dd></div>
             </dl>
 
+            @if (Model.CloseReturnsBalance)
+            {
+                <div class="alert alert-warning mt-3 mb-0">This card has expired. Close it to move its balance back to your account.</div>
+            }
             @if (Model.Status == CardStatus.Blocked)
             {
                 <div class="alert alert-danger mt-3 mb-0">The bank has blocked this card. Contact the bank to have it unblocked.</div>
@@ -64,7 +68,7 @@
                 @if (Model.CanClose)
                 {
                     <form asp-action="Close" asp-route-id="@Model.Id" method="post"
-                          data-confirm="Close the card ending in @Model.CardNumberLast4? You can't use it again afterwards."
+                          data-confirm="Close the card ending in @Model.CardNumberLast4? @(Model.CloseReturnsBalance ? "Its balance goes back to your account." : "You can't use it again afterwards.")"
                           data-confirm-label="Close card" data-confirm-danger>
                         <button type="submit" class="btn btn-outline-danger">Close card</button>
                     </form>

@@ -5,12 +5,21 @@
 
 <div class="page-header">
     <h1>Customers</h1>
+    <form method="get" class="d-flex flex-wrap gap-2" role="search">
+        <input type="search" name="search" value="@Model.Search" maxlength="100" class="form-control w-auto flex-grow-1"
+               placeholder="Name, email or phone" aria-label="Search customers" />
+        <button type="submit" class="btn btn-primary">Search</button>
+        @if (!string.IsNullOrWhiteSpace(Model.Search))
+        {
+            <a asp-action="Index" class="btn btn-light">Clear</a>
+        }
+    </form>
 </div>
 
 <div class="bank-panel">
     @if (Model.Customers.Items.Count == 0)
     {
-        <div class="empty-state">There are no customers.</div>
+        <div class="empty-state">@(string.IsNullOrWhiteSpace(Model.Search) ? "There are no customers." : "No customers match this search.")</div>
     }
     else
     {

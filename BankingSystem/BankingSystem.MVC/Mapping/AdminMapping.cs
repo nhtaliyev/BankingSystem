@@ -39,7 +39,18 @@ namespace BankingSystem.MVC.Mapping
             Currency = transaction.Currency,
             Description = transaction.Description,
             FromLabel = Label(transaction.FromAccountNumber, transaction.FromCardLast4, transaction.FromOwnerName, "Bank"),
-            ToLabel = Label(transaction.ToAccountNumber, transaction.ToCardLast4, transaction.ToOwnerName, "-")
+            ToLabel = Label(transaction.ToAccountNumber, transaction.ToCardLast4, transaction.ToOwnerName, "Bank")
+        };
+
+        public static AuditEntryViewModel ToViewModel(this AuditEntryResponse entry) => new()
+        {
+            CreatedAt = entry.CreatedAt,
+            Action = entry.Action,
+            ActorUserId = entry.ActorUserId,
+            ActorName = entry.ActorName,
+            TargetUserId = entry.TargetUserId,
+            TargetName = entry.TargetName,
+            Details = entry.Details
         };
 
         private static string Label(string? accountNumber, string? cardLast4, string? ownerName, string fallback)

@@ -8,6 +8,18 @@ namespace BankingSystem.MVC.Services.ApiClients.Models
 
     public record DepositRequest(int AccountId, decimal Amount, string? Description);
 
+    public record WithdrawalRequest(int AccountId, decimal Amount, string? Description);
+
+    public record AuditEntryResponse(
+        int Id,
+        string Action,
+        string ActorUserId,
+        string ActorName,
+        string TargetUserId,
+        string TargetName,
+        string Details,
+        DateTime CreatedAt);
+
     public record SetDailyLimitRequest(decimal DailyLimit, uint RowVersion);
 
     public record CardAdminResponse(

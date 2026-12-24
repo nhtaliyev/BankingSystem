@@ -10,6 +10,7 @@ namespace BankingSystem.Business.Interfaces
         Task<PagedResult<CardAdminListDto>> GetAllAsync(int page = 1, int pageSize = 10, CardStatus? status = null, CancellationToken cancellationToken = default);
         Task<CardGetDto> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<ICollection<CardGetDto>> GetByAccountIdAsync(int accountId, CancellationToken cancellationToken = default);
+        Task<ICollection<CardGetDto>> GetMineAsync(CancellationToken cancellationToken = default);
         Task UpdateCardAsync(int id, CardEditDto dto, CancellationToken cancellationToken = default);
 
         Task FreezeCardAsync(int id, CancellationToken cancellationToken = default);

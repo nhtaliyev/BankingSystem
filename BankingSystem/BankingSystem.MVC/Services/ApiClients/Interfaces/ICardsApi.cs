@@ -5,6 +5,7 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
     public interface ICardsApi
     {
         Task<CardResponse> GetByIdAsync(int id, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<CardResponse>> GetMineAsync(CancellationToken cancellationToken = default);
         Task<IReadOnlyList<CardResponse>> GetByAccountAsync(int accountId, CancellationToken cancellationToken = default);
         Task<CardResponse> CreateAsync(CreateCardRequest request, CancellationToken cancellationToken = default);
         Task FreezeAsync(int id, CancellationToken cancellationToken = default);

@@ -54,10 +54,12 @@ namespace BankingSystem.MVC.Services.Portfolio
                 && _accounts.TryGetValue(c.AccountId, out var account)
                 && account.Status == AccountStatus.Active);
 
-        public string DescribeAccount(int id) =>
-            _accounts.TryGetValue(id, out var account) ? AccountLabel(account) : "Another customer's account";
+        public string DescribeAccount(int id, string? last4 = null) =>
+            _accounts.TryGetValue(id, out var account) ? AccountLabel(account)
+            : last4 is null ? "Another customer's account" : $"Account •••• {last4}";
 
-        public string DescribeCard(int id) =>
-            _cards.TryGetValue(id, out var card) ? CardLabel(card) : "Another customer's card";
+        public string DescribeCard(int id, string? last4 = null) =>
+            _cards.TryGetValue(id, out var card) ? CardLabel(card)
+            : last4 is null ? "Another customer's card" : $"Card •••• {last4}";
     }
 }

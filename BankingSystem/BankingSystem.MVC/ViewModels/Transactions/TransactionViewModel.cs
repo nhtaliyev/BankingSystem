@@ -37,8 +37,8 @@ namespace BankingSystem.MVC.ViewModels.Transactions
             _ => string.Empty
         };
 
-        public string Title => Type == TransactionType.Deposit
-            ? "Deposit"
+        public string Title => Type is TransactionType.Deposit or TransactionType.Withdrawal
+            ? Type.ToString()
             : Direction switch
             {
                 TransactionDirection.Outgoing => $"To {InSentence(ToLabel)}",

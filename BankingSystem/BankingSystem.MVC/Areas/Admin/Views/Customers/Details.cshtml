@@ -45,6 +45,7 @@
                 <button type="submit" class="btn btn-primary">Reactivate customer</button>
             </form>
         }
+        <a class="btn btn-light" asp-controller="Audit" asp-action="Index" asp-route-userId="@Model.Id">See audit log</a>
         @if (Model.CanGrantAdmin)
         {
             <form asp-area="Admin" asp-controller="Customers" asp-action="MakeAdmin" asp-route-id="@Model.Id" method="post"
@@ -123,6 +124,24 @@
                         </div>
                         <input name="description" maxlength="200" class="form-control form-control-sm w-auto" aria-label="Description" placeholder="Description" />
                         <button type="submit" class="btn btn-primary btn-sm">Deposit</button>
+                    </form>
+                </details>
+            }
+            @if (account.CanWithdraw)
+            {
+                <details>
+                    <summary class="btn btn-sm btn-light">Withdraw money</summary>
+                    <form asp-area="Admin" asp-controller="Accounts" asp-action="Withdraw" asp-route-id="@account.Id" method="post"
+                          class="d-flex flex-wrap gap-2 mt-2"
+                          data-confirm="Withdraw this amount from account @account.AccountNumber?" data-confirm-label="Withdraw">
+                        <partial name="_ReturnUrl" />
+                        <div class="input-group input-group-sm w-auto">
+                            <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="@account.Balance.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
+                                   style="width: 8rem" aria-label="Amount in @account.Currency" placeholder="Amount" required />
+                            <span class="input-group-text">@account.Currency</span>
+                        </div>
+                        <input name="description" maxlength="200" class="form-control form-control-sm w-auto" aria-label="Description" placeholder="Description" />
+                        <button type="submit" class="btn btn-primary btn-sm">Withdraw</button>
                     </form>
                 </details>
             }

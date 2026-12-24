@@ -73,6 +73,7 @@ namespace BankingSystem.MVC.ViewModels.Admin
     public class CustomerListViewModel
     {
         public PagedResult<CustomerListItemViewModel> Customers { get; set; } = new();
+        public string? Search { get; set; }
     }
 
     public class CardListViewModel
@@ -86,6 +87,29 @@ namespace BankingSystem.MVC.ViewModels.Admin
         public PagedResult<TransactionListItemViewModel> Transactions { get; set; } = new();
         public TransactionType? Type { get; set; }
         public TransactionStatus? Status { get; set; }
+    }
+
+    public class AuditEntryViewModel
+    {
+        public DateTime CreatedAt { get; set; }
+        public string Action { get; set; } = string.Empty;
+        public string ActorUserId { get; set; } = string.Empty;
+        public string ActorName { get; set; } = string.Empty;
+        public string TargetUserId { get; set; } = string.Empty;
+        public string TargetName { get; set; } = string.Empty;
+        public string Details { get; set; } = string.Empty;
+
+        public string CreatedAtDisplay => CreatedAt.ToString("yyyy-MM-dd HH:mm") + " UTC";
+
+        // "CardLimitChanged" -> "Card limit changed"
+        public string ActionDisplay => string.Concat(
+            Action.Select((c, i) => i > 0 && char.IsUpper(c) ? $" {char.ToLowerInvariant(c)}" : c.ToString()));
+    }
+
+    public class AuditLogViewModel
+    {
+        public PagedResult<AuditEntryViewModel> Entries { get; set; } = new();
+        public string? UserId { get; set; }
     }
 
     public class AdminDashboardViewModel

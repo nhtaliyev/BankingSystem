@@ -45,6 +45,7 @@ namespace BankingSystem.MVC.ViewModels.Admin
         public bool CanBlock => Status is AccountStatus.Active or AccountStatus.Frozen;
         public bool CanUnblock => Status == AccountStatus.Blocked;
         public bool CanDeposit => Status == AccountStatus.Active;
+        public bool CanWithdraw => Status == AccountStatus.Active && Balance > 0;
     }
 
     public class AdminCardViewModel

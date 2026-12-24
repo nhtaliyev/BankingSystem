@@ -39,8 +39,9 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 **Administrators**
 
 - Dashboard with totals and the latest transactions
-- Customers: list, roles, deactivate
-- Accounts: block and unblock, deposit money (the only way money enters the bank)
+- Customers: searchable list, roles, deactivate and reactivate
+- Accounts: block and unblock, deposit money (the only way money enters the bank) and withdraw it
+- Audit log: who changed what, for which customer
 - Cards: bank-wide list with status filter, block and unblock, **set the daily limit**
 - Transactions: bank-wide list filtered by type and status
 
@@ -190,6 +191,7 @@ dotnet run --project BankingSystem.MVC --launch-profile https   # https://localh
 | `Database:MigrateOnStartup` | API | `true` applies pending EF migrations at startup |
 | `Seed:AdminEmail`, `Seed:AdminPassword`, `Seed:AdminFullName` | API | Creates the first administrator if it does not exist yet |
 | `Cors:AllowedOrigins` | API | Only needed if a browser frontend calls the API directly |
+| `ForwardedHeaders:TrustedNetworks` | API | Networks the website may call from, such as `172.16.0.0/12` (a list; use `ForwardedHeaders__TrustedNetworks__0` in the environment). The API then applies its per-address limits to the visitor instead of the website. The same machine is always trusted |
 | `Api:BaseUrl` | MVC | Address of the API (`appsettings.json`, default `https://localhost:7139/`) |
 
 Environment variables use `__` instead of `:` (for example `CardEncryption__HashKey`).
@@ -215,10 +217,11 @@ Interactive documentation: Swagger UI at `/swagger` (Development environment). C
 | Area | Endpoints |
 |---|---|
 | **Auth** `/api/auth` | `POST register` · `login` · `refresh` · `logout` · `change-password` · `forgot-password` · `reset-password` · `confirm-email` |
-| **Users** `/api/users` | `GET` list (admin, paged) · `GET me` · `GET {id}` · `PUT {id}` · `GET {id}/roles` · `POST {id}/deactivate` (admin) · `POST {id}/roles/{role}` (admin) |
+| **Users** `/api/users` | `GET` list (admin, paged, `?search=`) · `GET me` · `GET {id}` · `PUT {id}` · `GET {id}/roles` · `POST {id}/deactivate` · `reactivate` (admin) · `POST` and `DELETE {id}/roles/{role}` (super admin) |
 | **Accounts** `/api/accounts` | `POST` · `GET my` · `GET {id}` · `GET user/{userId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/block` · `unblock` (admin) |
-| **Cards** `/api/cards` | `POST` · `GET {id}` · `GET account/{accountId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/reveal` · `GET` all (admin, paged, `?status=`) · `PUT {id}` daily limit (admin) · `POST {id}/block` · `unblock` (admin) |
-| **Transactions** `/api/transactions` | `POST transfer` · `GET` mine (paged, `?page=&pageSize=`) · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` (admin) |
+| **Cards** `/api/cards` | `POST` · `GET my` · `GET {id}` · `GET account/{accountId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/reveal` · `GET` all (admin, paged, `?status=`) · `PUT {id}` daily limit (admin) · `POST {id}/block` · `unblock` (admin) |
+| **Transactions** `/api/transactions` | `POST transfer` · `GET` mine (paged, `?page=&pageSize=`) · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` · `withdraw` (admin) |
+| **Audit** `/api/audit` | `GET` administrator actions (admin, paged, `?userId=`) |
 
 Errors are returned as RFC 7807 problem details (validation failures include a field-to-messages dictionary). Money is always `decimal` with at most two decimal places.
 
@@ -234,9 +237,9 @@ Errors are returned as RFC 7807 problem details (validation failures include a f
 | Authorization | Role-based. Admin endpoints are protected in the controller **and** again in the service. Users can only see their own accounts, cards and transactions |
 | Money integrity | PostgreSQL row versions (optimistic concurrency) protect balances; a conflicting change returns 409 instead of silently overwriting |
 | Web hardening | Anti-forgery tokens required on every POST, state changes are never GET, local-only return URLs, no-store caching for authenticated pages |
-| Abuse protection | Global, login and sensitive-action rate limits |
+| Abuse protection | Global, login and sensitive-action rate limits, counted per user once signed in and per address before that |
 | Secrets | None in the repository; user secrets locally, `.env` and environment variables in Docker |
-| Observability | Structured Serilog logs; admin deposits and access-denied events are logged with the acting user |
+| Observability | Structured Serilog logs; access-denied events are logged with the acting user. Administrator actions are also stored in an audit table, in the same database transaction as the change itself |
 
 ## Business rules
 
@@ -244,8 +247,9 @@ Errors are returned as RFC 7807 problem details (validation failures include a f
 - Source and destination must use the **same currency**. The source must have enough funds.
 - When the source is a card, the sum of its transfers for the current UTC day cannot exceed its daily limit.
 - Frozen, blocked, closed or expired accounts and cards can neither send nor receive money.
-- An account or card can only be closed with a **zero balance**.
-- Only an administrator can deposit money, block or unblock accounts and cards, and change a card's daily limit.
+- An account or card can only be closed with a **zero balance**. The exception is an expired card: closing it moves its balance back to its account.
+- A customer cannot close an account or card that the bank has blocked.
+- Only an administrator can deposit or withdraw money, block or unblock accounts and cards, and change a card's daily limit.
 - Cards are valid for 4 years from issue.
 - A customer can have at most **5 open accounts**, and an account at most **3 active cards** (closed accounts and closed or expired cards do not count).
 
@@ -273,9 +277,8 @@ BankingSystem/
 - **No e-mail delivery yet.** Password reset and e-mail confirmation tokens are generated but never sent.
 - **No automated tests yet.** The transaction rules (limits, currency, concurrency) are the first candidates.
 - Money can only enter the bank through an administrator deposit (there is no external payment provider).
-- Admin actions are recorded in logs, not in an audit table, and an administrator cannot yet reactivate a user or remove a role.
 - Transfers have no idempotency key, so a retried network request could be sent twice.
-- Behind the website, the API's per-address rate limits see the website's address; forward the client address before deploying publicly.
+- If the website itself runs behind a proxy, it needs forwarded-header support too, or every visitor appears to have the proxy's address.
 - Icons and fonts load from public CDNs; self-host them for production.
 
 ## Credits

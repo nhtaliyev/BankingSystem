@@ -5,7 +5,7 @@ namespace BankingSystem.Business.Interfaces
 {
     public interface IUserService
     {
-        Task<PagedResult<UserGetDto>> GetAllUsersAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
+        Task<PagedResult<UserGetDto>> GetAllUsersAsync(int page = 1, int pageSize = 20, string? search = null, CancellationToken cancellationToken = default);
         Task<UserGetDto> GetByIdAsync(string id, CancellationToken cancellationToken = default);
         Task UpdateUserAsync(string id, UserEditDto dto, CancellationToken cancellationToken = default);
         Task DeactivateUserAsync(string id, CancellationToken cancellationToken = default);
