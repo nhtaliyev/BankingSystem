@@ -169,6 +169,18 @@ namespace BankingSystem.Business.Implementations
 
         public async Task CloseAccountAsync(int id, CancellationToken cancellationToken = default)
         {
+            var ownerId = (await LoadAccountAsync(id, track: false, cancellationToken)).AppUserId;
+
+            // Exclusive, so that no card can be issued between the check for open cards and the closing.
+            await _accountRepository.RunExclusiveForUserAsync(ownerId, async () =>
+            {
+                await CloseLockedAccountAsync(id, cancellationToken);
+                return true;
+            }, cancellationToken);
+        }
+
+        private async Task CloseLockedAccountAsync(int id, CancellationToken cancellationToken)
+        {
             var account = await _accountRepository
                 .GetByExpression(false, a => a.Id == id, a => a.Cards)
                 .FirstOrDefaultAsync(cancellationToken)

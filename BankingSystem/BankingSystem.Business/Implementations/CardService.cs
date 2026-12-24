@@ -21,7 +21,7 @@ namespace BankingSystem.Business.Implementations
         private const int MaxCardNumberAttempts = 5;
 
         private readonly ICardRepository _cardRepository;
-        private readonly IGenericRepository<Core.Models.Account> _accountRepository;
+        private readonly IAccountRepository _accountRepository;
         private readonly ICardEncryptionService _cardEncryptionService;
         private readonly IGenericRepository<Transaction> _transactionRepository;
         private readonly ICurrentUserService _currentUser;
@@ -33,7 +33,7 @@ namespace BankingSystem.Business.Implementations
 
         public CardService(
             ICardRepository cardRepository,
-            IGenericRepository<Core.Models.Account> accountRepository,
+            IAccountRepository accountRepository,
             ICardEncryptionService cardEncryptionService,
             IGenericRepository<Transaction> transactionRepository,
             ICurrentUserService currentUser,
@@ -60,6 +60,20 @@ namespace BankingSystem.Business.Implementations
         // ───────────────────────────── Create ─────────────────────────────
 
         public async Task<CardGetDto> CreateCardAsync(CardCreateDto dto, CancellationToken cancellationToken = default)
+        {
+            var ownerId = await _accountRepository
+                .GetByExpression(asNoTracking: true, expression: a => a.Id == dto.AccountId)
+                .Select(a => a.AppUserId)
+                .FirstOrDefaultAsync(cancellationToken)
+                ?? throw AccountNotFound(dto.AccountId);
+
+            // Exclusive, so that simultaneous requests cannot all pass the limit check, or add a card to an account
+            // that is being closed.
+            return await _accountRepository.RunExclusiveForUserAsync(
+                ownerId, () => IssueCardAsync(dto, cancellationToken), cancellationToken);
+        }
+
+        private async Task<CardGetDto> IssueCardAsync(CardCreateDto dto, CancellationToken cancellationToken)
         {
             var account = await _accountRepository.GetByIdAsync(dto.AccountId, cancellationToken)
                 ?? throw AccountNotFound(dto.AccountId);
@@ -96,23 +110,11 @@ namespace BankingSystem.Business.Implementations
 
             await _cardRepository.AddAsync(card, cancellationToken);
 
-            // Updating the account makes simultaneous requests (another card, or closing the account) conflict
-            // through its row version, so the card limit and "no cards on a closed account" always hold.
-            account.UpdatedTime = now;
-
             if (account.AppUserId != _currentUser.UserId)
                 await _audit.RecordAsync(AuditAction.CardIssued, account.AppUserId,
                     $"Card ending {last4} on account {account.AccountNumber}", cancellationToken);
 
-            try
-            {
-                await _cardRepository.CommitAsync(cancellationToken);
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                _logger.LogWarning("Concurrency conflict while issuing a card for account {AccountId}", account.Id);
-                throw new ConflictException("This account was modified by another request. Reload and try again.");
-            }
+            await _cardRepository.CommitAsync(cancellationToken);
 
             _logger.LogInformation(
                 "Card {CardId} (ending {Last4}) created for account {AccountId} with daily limit {DailyLimit}",
