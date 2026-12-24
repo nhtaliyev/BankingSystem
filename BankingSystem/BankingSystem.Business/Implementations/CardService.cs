@@ -11,6 +11,7 @@ using BankingSystem.Core.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace BankingSystem.Business.Implementations
@@ -22,7 +23,9 @@ namespace BankingSystem.Business.Implementations
         private readonly ICardRepository _cardRepository;
         private readonly IGenericRepository<Core.Models.Account> _accountRepository;
         private readonly ICardEncryptionService _cardEncryptionService;
+        private readonly IGenericRepository<Transaction> _transactionRepository;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuditService _audit;
         private readonly CardLimitOptions _cardLimits;
         private readonly TimeProvider _timeProvider;
         private readonly IMapper _mapper;
@@ -32,7 +35,9 @@ namespace BankingSystem.Business.Implementations
             ICardRepository cardRepository,
             IGenericRepository<Core.Models.Account> accountRepository,
             ICardEncryptionService cardEncryptionService,
+            IGenericRepository<Transaction> transactionRepository,
             ICurrentUserService currentUser,
+            IAuditService audit,
             IOptions<CardLimitOptions> cardLimitOptions,
             TimeProvider timeProvider,
             IMapper mapper,
@@ -41,7 +46,9 @@ namespace BankingSystem.Business.Implementations
             _cardRepository = cardRepository;
             _accountRepository = accountRepository;
             _cardEncryptionService = cardEncryptionService;
+            _transactionRepository = transactionRepository;
             _currentUser = currentUser;
+            _audit = audit;
             _cardLimits = cardLimitOptions.Value;
             _timeProvider = timeProvider;
             _mapper = mapper;
@@ -88,13 +95,30 @@ namespace BankingSystem.Business.Implementations
             card.UpdatedTime = now;
 
             await _cardRepository.AddAsync(card, cancellationToken);
-            await _cardRepository.CommitAsync(cancellationToken);
+
+            // Updating the account makes simultaneous requests (another card, or closing the account) conflict
+            // through its row version, so the card limit and "no cards on a closed account" always hold.
+            account.UpdatedTime = now;
+
+            if (account.AppUserId != _currentUser.UserId)
+                await _audit.RecordAsync(AuditAction.CardIssued, account.AppUserId,
+                    $"Card ending {last4} on account {account.AccountNumber}", cancellationToken);
+
+            try
+            {
+                await _cardRepository.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _logger.LogWarning("Concurrency conflict while issuing a card for account {AccountId}", account.Id);
+                throw new ConflictException("This account was modified by another request. Reload and try again.");
+            }
 
             _logger.LogInformation(
                 "Card {CardId} (ending {Last4}) created for account {AccountId} with daily limit {DailyLimit}",
                 card.Id, card.CardNumberLast4, card.AccountId, card.DailyLimit);
 
-            return _mapper.Map<CardGetDto>(card);
+            return ToDto(card);
         }
 
         // ────────────────────────────── Read ──────────────────────────────
@@ -109,14 +133,22 @@ namespace BankingSystem.Business.Implementations
                 throw new ForbiddenException("This action requires the Admin role.");
             }
 
-            if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 10;
+            var now = UtcNow;
 
+            // Same rule as EffectiveStatus, in a form the database can run.
             var query = _cardRepository.GetByExpression(asNoTracking: true);
-            if (status is not null)
-                query = query.Where(c => c.Status == status.Value);
+            query = status switch
+            {
+                null => query,
+                CardStatus.Expired => query.Where(c => c.Status == CardStatus.Expired
+                    || ((c.Status == CardStatus.Active || c.Status == CardStatus.Frozen) && c.ExpiryDate <= now)),
+                CardStatus.Active or CardStatus.Frozen => query.Where(c => c.Status == status.Value && c.ExpiryDate > now),
+                _ => query.Where(c => c.Status == status.Value)
+            };
 
             var totalCount = await query.CountAsync(cancellationToken);
+            pageSize = Paging.NormalizeSize(pageSize, defaultSize: 10);
+            page = Paging.NormalizePage(page, pageSize, totalCount);
 
             var items = await query
                 .OrderByDescending(c => c.CreatedTime)
@@ -127,7 +159,9 @@ namespace BankingSystem.Business.Implementations
                     c.Id,
                     c.CardNumberLast4,
                     c.ExpiryDate,
-                    c.Status,
+                    (c.Status == CardStatus.Active || c.Status == CardStatus.Frozen) && c.ExpiryDate <= now
+                        ? CardStatus.Expired
+                        : c.Status,
                     c.Balance,
                     c.DailyLimit,
                     c.RowVersion,
@@ -150,7 +184,7 @@ namespace BankingSystem.Business.Implementations
         public async Task<CardGetDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
         {
             var card = await LoadCardAsync(id, track: false, allowAdmin: true, cancellationToken);
-            return _mapper.Map<CardGetDto>(card);
+            return ToDto(card);
         }
 
         public async Task<ICollection<CardGetDto>> GetByAccountIdAsync(int accountId, CancellationToken cancellationToken = default)
@@ -162,9 +196,23 @@ namespace BankingSystem.Business.Implementations
 
             var cards = await _cardRepository
                 .GetByExpression(asNoTracking: true, expression: c => c.AccountId == accountId)
+                .OrderBy(c => c.Id)
                 .ToListAsync(cancellationToken);
 
-            return _mapper.Map<ICollection<CardGetDto>>(cards);
+            return cards.Select(ToDto).ToList();
+        }
+
+        public async Task<ICollection<CardGetDto>> GetMineAsync(CancellationToken cancellationToken = default)
+        {
+            var userId = _currentUser.UserId;
+
+            var cards = await _cardRepository
+                .GetByExpression(asNoTracking: true, expression: c => c.Account.AppUserId == userId)
+                .OrderBy(c => c.AccountId)
+                .ThenBy(c => c.Id)
+                .ToListAsync(cancellationToken);
+
+            return cards.Select(ToDto).ToList();
         }
 
         // ───────────────────────────── Update ─────────────────────────────
@@ -185,6 +233,9 @@ namespace BankingSystem.Business.Implementations
 
             card.DailyLimit = dto.DailyLimit;
             card.UpdatedTime = UtcNow;
+
+            await _audit.RecordAsync(AuditAction.CardLimitChanged, card.Account.AppUserId,
+                $"Card ending {card.CardNumberLast4}: daily limit {Money(oldLimit)} to {Money(card.DailyLimit)}", cancellationToken);
 
             _cardRepository.SetOriginalRowVersion(card, dto.RowVersion);
             await SaveAsync(id, cancellationToken);
@@ -257,9 +308,6 @@ namespace BankingSystem.Business.Implementations
             if (card.Status != CardStatus.Blocked)
                 throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is not blocked (current status: {card.Status}).");
 
-            if (IsExpired(card))
-                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is expired and cannot be unblocked.");
-
             await ChangeStatusAsync(card, CardStatus.Active, cancellationToken);
         }
 
@@ -270,8 +318,17 @@ namespace BankingSystem.Business.Implementations
             if (card.Status == CardStatus.Closed)
                 throw new ConflictException($"Card ending {card.CardNumberLast4} is already closed.");
 
+            if (card.Status == CardStatus.Blocked && !_currentUser.IsAdmin)
+                throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is blocked by the bank and cannot be closed.");
+
             if (card.Balance != 0m)
-                throw new BusinessValidationException("Card must have a zero balance before it can be closed.");
+            {
+                // An expired card can no longer send money, so closing it is the only way to get its balance back.
+                if (!IsExpired(card))
+                    throw new BusinessValidationException("Card must have a zero balance before it can be closed.");
+
+                await ReturnBalanceToAccountAsync(card, cancellationToken);
+            }
 
             await ChangeStatusAsync(card, CardStatus.Closed, cancellationToken);
         }
@@ -370,6 +427,47 @@ namespace BankingSystem.Business.Implementations
                 throw new BusinessValidationException($"Card ending {card.CardNumberLast4} is closed and cannot be modified.");
         }
 
+        private async Task ReturnBalanceToAccountAsync(Card card, CancellationToken cancellationToken)
+        {
+            var account = card.Account;
+            if (account.Status != AccountStatus.Active)
+                throw new BusinessValidationException(
+                    $"The remaining balance of this card goes back to account {account.AccountNumber}, which must be active first (current status: {account.Status}).");
+
+            var now = UtcNow;
+            var amount = card.Balance;
+
+            card.Balance = 0m;
+            account.Balance += amount;
+            account.UpdatedTime = now;
+
+            await _transactionRepository.AddAsync(new Transaction
+            {
+                FromCardId = card.Id,
+                ToAccountId = account.Id,
+                Amount = amount,
+                Currency = account.Currency,
+                Type = TransactionType.Transfer,
+                Status = TransactionStatus.Completed,
+                Description = "Balance of an expired card",
+                CreatedTime = now,
+                UpdatedTime = now
+            }, cancellationToken);
+
+            _logger.LogInformation(
+                "Returning {Amount} {Currency} from expired card {CardId} to account {AccountId}",
+                amount, account.Currency, card.Id, account.Id);
+        }
+
+        private CardGetDto ToDto(Card card) =>
+            _mapper.Map<CardGetDto>(card) with { Status = EffectiveStatus(card) };
+
+        // Expiry is a matter of time, so nothing updates the stored status when a card's date passes.
+        private CardStatus EffectiveStatus(Card card) =>
+            card.Status is CardStatus.Active or CardStatus.Frozen && IsExpired(card) ? CardStatus.Expired : card.Status;
+
+        private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
         private bool IsExpired(Card card)
         {
             return card.Status == CardStatus.Expired || card.ExpiryDate <= UtcNow;
@@ -381,6 +479,17 @@ namespace BankingSystem.Business.Implementations
 
             card.Status = newStatus;
             card.UpdatedTime = UtcNow;
+
+            var ownerId = card.Account.AppUserId;
+            if (ownerId != _currentUser.UserId || newStatus == CardStatus.Blocked || oldStatus == CardStatus.Blocked)
+            {
+                var action = newStatus == CardStatus.Blocked ? AuditAction.CardBlocked
+                    : oldStatus == CardStatus.Blocked && newStatus == CardStatus.Active ? AuditAction.CardUnblocked
+                    : AuditAction.CardStatusChanged;
+
+                await _audit.RecordAsync(action, ownerId,
+                    $"Card ending {card.CardNumberLast4}: {oldStatus} to {newStatus}", cancellationToken);
+            }
 
             await SaveAsync(card.Id, cancellationToken);
 

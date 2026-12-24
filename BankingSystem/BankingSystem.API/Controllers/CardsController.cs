@@ -43,6 +43,13 @@ namespace BankingSystem.API.Controllers
             return Ok(await _cardService.GetAllAsync(page, pageSize, status, cancellationToken));
         }
 
+        [HttpGet("my")]
+        [ProducesResponseType(typeof(ICollection<CardGetDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<ICollection<CardGetDto>>> GetMine(CancellationToken cancellationToken)
+        {
+            return Ok(await _cardService.GetMineAsync(cancellationToken));
+        }
+
         [HttpGet("{id:int}")]
         [ProducesResponseType(typeof(CardGetDto), StatusCodes.Status200OK)]
         public async Task<ActionResult<CardGetDto>> GetById(int id, CancellationToken cancellationToken)

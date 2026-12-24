@@ -77,6 +77,15 @@ namespace BankingSystem.API.Extensions
             var existing = await userManager.FindByEmailAsync(email);
             if (existing is not null)
             {
+                // Anyone can register any address, so an unconfirmed account may not belong to the administrator.
+                if (!existing.EmailConfirmed && !await userManager.IsInRoleAsync(existing, AdminRole))
+                {
+                    logger.LogError(
+                        "Seed:AdminEmail belongs to the unconfirmed account {UserId}; it was not made an administrator. Confirm its email or use another address",
+                        existing.Id);
+                    return;
+                }
+
                 await EnsureRolesAsync(userManager, existing, logger);
                 return;
             }

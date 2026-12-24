@@ -13,6 +13,10 @@ namespace BankingSystem.Business.DTOs.TransactionDTOs
         TransactionType Type,
         TransactionStatus Status,
         string? Description,
-        DateTime CreatedAt
+        DateTime CreatedAt,
+        string? FromAccountLast4 = null,
+        string? FromCardLast4 = null,
+        string? ToAccountLast4 = null,
+        string? ToCardLast4 = null
     );
 }

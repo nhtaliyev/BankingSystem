@@ -20,6 +20,7 @@ namespace BankingSystem.Business.Implementations
 
         private readonly IAccountRepository _accountRepository;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuditService _audit;
         private readonly TimeProvider _timeProvider;
         private readonly IMapper _mapper;
         private readonly ILogger<AccountService> _logger;
@@ -27,12 +28,14 @@ namespace BankingSystem.Business.Implementations
         public AccountService(
             IAccountRepository accountRepository,
             ICurrentUserService currentUser,
+            IAuditService audit,
             TimeProvider timeProvider,
             IMapper mapper,
             ILogger<AccountService> logger)
         {
             _accountRepository = accountRepository;
             _currentUser = currentUser;
+            _audit = audit;
             _timeProvider = timeProvider;
             _mapper = mapper;
             _logger = logger;
@@ -41,9 +44,17 @@ namespace BankingSystem.Business.Implementations
         private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
 
-        public async Task<AccountGetDto> CreateAccountAsync(AccountCreateDto dto, CancellationToken cancellationToken = default)
+        public Task<AccountGetDto> CreateAccountAsync(AccountCreateDto dto, CancellationToken cancellationToken = default)
         {
             var ownerUserId = _currentUser.UserId;
+
+            // Exclusive, so that simultaneous requests cannot all pass the limit check.
+            return _accountRepository.RunExclusiveForUserAsync(
+                ownerUserId, () => OpenAccountAsync(ownerUserId, dto, cancellationToken), cancellationToken);
+        }
+
+        private async Task<AccountGetDto> OpenAccountAsync(string ownerUserId, AccountCreateDto dto, CancellationToken cancellationToken)
+        {
             var now = UtcNow;
 
             var openAccounts = await _accountRepository
@@ -168,6 +179,9 @@ namespace BankingSystem.Business.Implementations
             if (account.Status == AccountStatus.Closed)
                 throw new ConflictException($"Account {account.AccountNumber} is already closed.");
 
+            if (account.Status == AccountStatus.Blocked && !_currentUser.IsAdmin)
+                throw new BusinessValidationException($"Account {account.AccountNumber} is blocked by the bank and cannot be closed.");
+
             if (account.Balance != 0m)
                 throw new BusinessValidationException("Account must have a zero balance before it can be closed.");
 
@@ -225,6 +239,16 @@ namespace BankingSystem.Business.Implementations
 
             account.Status = newStatus;
             account.UpdatedTime = UtcNow;
+
+            if (account.AppUserId != _currentUser.UserId || newStatus == AccountStatus.Blocked || oldStatus == AccountStatus.Blocked)
+            {
+                var action = newStatus == AccountStatus.Blocked ? AuditAction.AccountBlocked
+                    : oldStatus == AccountStatus.Blocked && newStatus == AccountStatus.Active ? AuditAction.AccountUnblocked
+                    : AuditAction.AccountStatusChanged;
+
+                await _audit.RecordAsync(action, account.AppUserId,
+                    $"Account {account.AccountNumber}: {oldStatus} to {newStatus}", cancellationToken);
+            }
 
             await SaveAsync(account.Id, cancellationToken);
 

@@ -48,6 +48,16 @@ namespace BankingSystem.API.Controllers
             return StatusCode(StatusCodes.Status201Created, transaction);
         }
 
+        [HttpPost("withdraw")]
+        [Authorize(Roles = "Admin")]
+        [ProducesResponseType(typeof(TransactionGetDto), StatusCodes.Status201Created)]
+        public async Task<ActionResult<TransactionGetDto>> Withdraw(
+            [FromBody] WithdrawalDto dto, CancellationToken cancellationToken)
+        {
+            var transaction = await _transactionService.WithdrawAsync(dto, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, transaction);
+        }
+
         [HttpGet("all")]
         [Authorize(Roles = "Admin")]
         [ProducesResponseType(typeof(PagedResult<TransactionAdminListDto>), StatusCodes.Status200OK)]

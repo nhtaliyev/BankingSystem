@@ -81,6 +81,7 @@ namespace BankingSystem.API
                     .ValidateOnStart();
 
                 builder.Services.AddBankRateLimiting();
+                builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
 
                 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
                 if (string.IsNullOrWhiteSpace(connectionString))
@@ -91,6 +92,8 @@ namespace BankingSystem.API
                 builder.Services.AddServices();
 
                 var app = builder.Build();
+
+                app.UseForwardedHeaders();
 
                 app.UseSerilogRequestLogging(options =>
                 {
@@ -136,8 +139,5 @@ namespace BankingSystem.API
                 Log.CloseAndFlush();
             }
         }
-
-        private static string ClientKey(HttpContext context) =>
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     }
 }
