@@ -46,7 +46,7 @@ namespace BankingSystem.MVC.Controllers
         // "from" preselects the source ("A:12" or "C:7"), for the Send money buttons on an account or card page.
         // A value that is not one of the customer's usable accounts or cards selects nothing.
         [HttpGet]
-        public async Task<IActionResult> Create(string? from, CancellationToken cancellationToken)
+        public async Task<IActionResult> Create(CancellationToken cancellationToken, string? from = null)
         {
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 

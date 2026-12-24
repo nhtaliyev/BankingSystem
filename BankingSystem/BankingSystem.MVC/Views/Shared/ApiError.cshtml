@@ -1,13 +1,13 @@
 @model ErrorViewModel
 @{
-    ViewData["Title"] = "Something went wrong";
+    ViewData["Title"] = Model.Title;
 }
 
 <div class="narrow">
     <div class="bank-panel text-center">
         <div class="empty-state pb-2">
             <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <h1 class="text-body">We couldn't complete that</h1>
+            <h1 class="text-body">@Model.Title</h1>
             <p class="mb-0">@Model.Message</p>
         </div>
 

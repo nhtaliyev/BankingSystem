@@ -5,7 +5,7 @@
     var isSending = controller == "Transactions" && action == "Create";
 
     // aria-current marks the open section, for screen readers and for the styles. Null leaves the attribute out.
-    string? Current(string name) => !isSending && string.Equals(controller, name, StringComparison.OrdinalIgnoreCase) ? "page" : null;
+    string? Current(string name) => action != "Status" && !isSending && string.Equals(controller, name, StringComparison.OrdinalIgnoreCase) ? "page" : null;
 }
 <!DOCTYPE html>
 <html lang="en">

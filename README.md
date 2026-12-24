@@ -4,11 +4,9 @@ A small but complete retail-banking application: customers open accounts in seve
 
 It is built as a **layered .NET 10 solution**: a REST API that owns all banking logic and data, and an ASP.NET Core MVC website that is a pure client of that API.
 
-<!-- Add screenshots here once you have them, for example:
-![Overview](docs/screenshots/overview.png)
-![Transfer](docs/screenshots/transfer.png)
-![Admin dashboard](docs/screenshots/admin-dashboard.png)
--->
+| Overview | Send money (phone) | Administration |
+|---|---|---|
+| ![Overview with accounts drawn as banknotes](docs/screenshots/overview.png) | ![Transfer form on a phone](docs/screenshots/transfer-phone.png) | ![A customer in the admin area](docs/screenshots/admin-customer.png) |
 
 ## Contents
 
@@ -36,7 +34,9 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 - Issue cards on an account; freeze, unfreeze and close them
 - Reveal a card number on demand (one-time view, hidden again after 30 seconds)
 - Send money between your own accounts and cards, or **pay anyone by typing a card number or an account number**
-- Transaction history (paged) and receipts
+- See every card in one place, with its balance
+- The transfer form shows the available balance and only offers destinations in the same currency
+- Transaction history (paged) and printable receipts
 
 **Administrators**
 
@@ -63,7 +63,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 | Mapping and validation | AutoMapper, FluentValidation |
 | Logging | Serilog (console and daily rolling files in `logs/`) |
 | Tests | xUnit, Testcontainers (real PostgreSQL), GitHub Actions on every push |
-| Packaging | Docker and Docker Compose (API + PostgreSQL) |
+| Packaging | Docker and Docker Compose (website + API + PostgreSQL + Mailpit) |
 
 ## Architecture
 
@@ -110,6 +110,7 @@ The application refuses to start without its keys, and none are stored in the re
 ```bash
 openssl rand -base64 32      # run it twice: CARD_HASH_KEY and CARD_ENCRYPTION_KEY (they must differ)
 openssl rand -base64 48      # JWT_KEY
+openssl rand -hex 24         # DB_PASSWORD
 ```
 
 **PowerShell 7**
@@ -117,6 +118,7 @@ openssl rand -base64 48      # JWT_KEY
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))   # twice
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))   # JWT
+[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24))      # DB_PASSWORD
 ```
 
 Copy `.env.example` to `.env` (the `.env` file is git-ignored) and fill it in:
@@ -125,17 +127,24 @@ Copy `.env.example` to `.env` (the `.env` file is git-ignored) and fill it in:
 cp .env.example .env
 ```
 
-### 2a. Run with Docker (API + database)
+Also choose `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first administrator. The password needs 10 or more characters with upper and lower case letters, a digit and a symbol. Docker Compose names any value that is still missing.
+
+### 2a. Run everything with Docker
 
 ```bash
 docker compose up --build
 ```
 
+- **Website: <http://localhost:8081>** (use Chrome, Edge or Firefox; Safari does not keep the secure login cookie over plain HTTP)
 - API: <http://localhost:8080> · Swagger UI: <http://localhost:8080/swagger>
-- PostgreSQL is published on `localhost:5433`
+- PostgreSQL is published on `localhost:5433`, reachable from this computer only
+- [Mailpit](https://mailpit.axllent.org), a local test inbox for e-mails the API sends: <http://localhost:8025>
 - Database migrations are applied automatically and the admin account from `.env` is created on first start.
+- On the very first start the log shows one failed query on `__EFMigrationsHistory`. That is normal: the table does not exist yet and is created right after.
 
-Then start the website against that API:
+Open <http://localhost:8081> and log in with the admin account from `.env`.
+
+To work on the website itself, or to use it over HTTPS, run it from the SDK against the same API:
 
 ```bash
 # Linux / macOS / Git Bash
@@ -305,8 +314,8 @@ BankingSystem/
 │  ├─ ViewModels/, Views/     page models and Razor views
 │  └─ wwwroot/                styles and scripts
 ├─ BankingSystem.Tests/       automated tests
-├─ docker-compose.yml         API + PostgreSQL
-├─ Dockerfile                 API image
+├─ docker-compose.yml         website + API + PostgreSQL + Mailpit
+├─ Dockerfile                 API image (the website has its own in BankingSystem.MVC/)
 └─ .env.example               template for local secrets
 ```
 
@@ -316,9 +325,8 @@ BankingSystem/
 - Emails wait in memory until they are sent, so any still waiting when the API stops are lost. The customer can ask for a new link.
 - Money can only enter the bank through an administrator deposit (there is no external payment provider).
 - If the website itself runs behind a proxy, it needs forwarded-header support too, or every visitor appears to have the proxy's address.
-- Icons and fonts load from public CDNs; self-host them for production.
 
 ## Credits
 
-- Admin interface based on the **Dashmin** template by [HTML Codex](https://htmlcodex.com), distributed by [ThemeWagon](https://themewagon.com), licensed under CC BY 4.0. The attribution link in the admin footer must stay.
+- [Commissioner](https://github.com/kosbarts/Commissioner) and [Public Sans](https://public-sans.digital.gov) typefaces, SIL Open Font License 1.1 (license texts in `BankingSystem.MVC/wwwroot/fonts`).
 - [Bootstrap](https://getbootstrap.com) and [Bootstrap Icons](https://icons.getbootstrap.com).

@@ -63,12 +63,13 @@ namespace BankingSystem.MVC.Controllers
         {
             Response.StatusCode = code;
 
-            return View("ApiError", new ErrorViewModel
-            {
-                Message = code == StatusCodes.Status404NotFound
-                    ? "We couldn't find what you were looking for."
-                    : "The request could not be completed. Go back, reload the page and try again."
-            });
+            return View("ApiError", code == StatusCodes.Status404NotFound
+                ? new ErrorViewModel
+                {
+                    Title = "Page not found",
+                    Message = "The address may be wrong, or the page may have been removed."
+                }
+                : new ErrorViewModel { Message = "Go back, reload the page and try again." });
         }
 
         [AllowAnonymous]
