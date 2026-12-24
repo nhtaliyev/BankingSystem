@@ -59,7 +59,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 | Identity | ASP.NET Core Identity, JWT bearer access tokens + rotating refresh tokens |
 | Mapping and validation | AutoMapper, FluentValidation |
 | Logging | Serilog (console and daily rolling files in `logs/`) |
-| Packaging | Docker and Docker Compose (API + PostgreSQL + Mailpit) |
+| Packaging | Docker and Docker Compose (website + API + PostgreSQL + Mailpit) |
 
 ## Architecture
 
@@ -125,19 +125,22 @@ cp .env.example .env
 
 Also choose `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first administrator. The password needs 10 or more characters with upper and lower case letters, a digit and a symbol. Docker Compose names any value that is still missing.
 
-### 2a. Run with Docker (API + database)
+### 2a. Run everything with Docker
 
 ```bash
 docker compose up --build
 ```
 
+- **Website: <http://localhost:8081>** (use Chrome, Edge or Firefox; Safari does not keep the secure login cookie over plain HTTP)
 - API: <http://localhost:8080> · Swagger UI: <http://localhost:8080/swagger>
 - PostgreSQL is published on `localhost:5433`, reachable from this computer only
 - [Mailpit](https://mailpit.axllent.org), a local test inbox for e-mails the API sends: <http://localhost:8025>
 - Database migrations are applied automatically and the admin account from `.env` is created on first start.
 - On the very first start the log shows one failed query on `__EFMigrationsHistory`. That is normal: the table does not exist yet and is created right after.
 
-Then start the website against that API:
+Open <http://localhost:8081> and log in with the admin account from `.env`.
+
+To work on the website itself, or to use it over HTTPS, run it from the SDK against the same API:
 
 ```bash
 # Linux / macOS / Git Bash
@@ -269,8 +272,8 @@ BankingSystem/
 │  ├─ Services/ApiClients/    typed HTTP clients, token handler, error mapping
 │  ├─ ViewModels/, Views/     page models and Razor views
 │  └─ wwwroot/                styles and scripts
-├─ docker-compose.yml         API + PostgreSQL + Mailpit
-├─ Dockerfile                 API image
+├─ docker-compose.yml         website + API + PostgreSQL + Mailpit
+├─ Dockerfile                 API image (the website has its own in BankingSystem.MVC/)
 └─ .env.example               template for local secrets
 ```
 
