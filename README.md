@@ -59,7 +59,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 | Identity | ASP.NET Core Identity, JWT bearer access tokens + rotating refresh tokens |
 | Mapping and validation | AutoMapper, FluentValidation |
 | Logging | Serilog (console and daily rolling files in `logs/`) |
-| Packaging | Docker and Docker Compose (API + PostgreSQL) |
+| Packaging | Docker and Docker Compose (API + PostgreSQL + Mailpit) |
 
 ## Architecture
 
@@ -106,6 +106,7 @@ The application refuses to start without its keys, and none are stored in the re
 ```bash
 openssl rand -base64 32      # run it twice: CARD_HASH_KEY and CARD_ENCRYPTION_KEY (they must differ)
 openssl rand -base64 48      # JWT_KEY
+openssl rand -hex 24         # DB_PASSWORD
 ```
 
 **PowerShell 7**
@@ -113,6 +114,7 @@ openssl rand -base64 48      # JWT_KEY
 ```powershell
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))   # twice
 [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48))   # JWT
+[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(24))      # DB_PASSWORD
 ```
 
 Copy `.env.example` to `.env` (the `.env` file is git-ignored) and fill it in:
@@ -121,6 +123,8 @@ Copy `.env.example` to `.env` (the `.env` file is git-ignored) and fill it in:
 cp .env.example .env
 ```
 
+Also choose `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first administrator. The password needs 10 or more characters with upper and lower case letters, a digit and a symbol. Docker Compose names any value that is still missing.
+
 ### 2a. Run with Docker (API + database)
 
 ```bash
@@ -128,8 +132,10 @@ docker compose up --build
 ```
 
 - API: <http://localhost:8080> · Swagger UI: <http://localhost:8080/swagger>
-- PostgreSQL is published on `localhost:5433`
+- PostgreSQL is published on `localhost:5433`, reachable from this computer only
+- [Mailpit](https://mailpit.axllent.org), a local test inbox for e-mails the API sends: <http://localhost:8025>
 - Database migrations are applied automatically and the admin account from `.env` is created on first start.
+- On the very first start the log shows one failed query on `__EFMigrationsHistory`. That is normal: the table does not exist yet and is created right after.
 
 Then start the website against that API:
 
@@ -263,7 +269,7 @@ BankingSystem/
 │  ├─ Services/ApiClients/    typed HTTP clients, token handler, error mapping
 │  ├─ ViewModels/, Views/     page models and Razor views
 │  └─ wwwroot/                styles and scripts
-├─ docker-compose.yml         API + PostgreSQL
+├─ docker-compose.yml         API + PostgreSQL + Mailpit
 ├─ Dockerfile                 API image
 └─ .env.example               template for local secrets
 ```

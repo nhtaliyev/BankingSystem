@@ -4,4 +4,5 @@
 .vs
 .vscode
 .env
+.env.*
 **/appsettings.Development.json
