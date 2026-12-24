@@ -2,7 +2,8 @@ services:
   api:
     build: .
     ports:
-      - "8080:8080"
+      # This computer only: the API trusts the visitor address sent from the network below.
+      - "127.0.0.1:8080:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=BankingSystem;Username=postgres;Password=${DB_PASSWORD:?Set DB_PASSWORD in .env (copy .env.example)}
@@ -22,6 +23,9 @@ services:
       - Email__Smtp__Host=mailpit
       - Email__Smtp__Port=1025
       - Email__Smtp__Security=None
+      # Lets the website pass on each visitor's address for the sign-in limits.
+      # Must match the subnet at the end of this file.
+      - ForwardedHeaders__TrustedNetworks__0=172.28.80.0/24
       # Only needed if a browser-based frontend calls the API:
       # - Cors__AllowedOrigins__0=http://localhost:5000
     volumes:
@@ -74,3 +78,10 @@ volumes:
   pgdata:
   dpkeys:
   webkeys:
+
+networks:
+  default:
+    ipam:
+      config:
+        # Change this if it overlaps with a network you already use.
+        - subnet: 172.28.80.0/24
