@@ -1,136 +1,116 @@
 @using BankingSystem.MVC.ViewModels.Transactions
 @model TransferViewModel
 @{
-    ViewData["Title"] = "New transfer";
+    ViewData["Title"] = "Send money";
 }
 
-<div class="row justify-content-center">
-    <div class="col-lg-7 col-xl-6">
-        <div class="bank-panel">
-            <h1 class="mb-1">Send money</h1>
-            <p class="text-muted">Move money between your own accounts and cards, or pay anyone by typing a card number or an account number.</p>
+<div class="narrow">
+    <div class="bank-panel">
+        <h1 class="mb-4">Send money</h1>
 
-            @if (Model.Sources.Count == 0)
-            {
-                <div class="empty-state">
-                    <i class="bi bi-wallet2"></i>
-                    You need at least one active account to make a transfer.
-                    <div class="mt-3"><a asp-controller="Accounts" asp-action="Index" class="btn btn-primary btn-sm">My accounts</a></div>
+        @if (Model.Endpoints.Count == 0)
+        {
+            <div class="empty-state">
+                <i class="bi bi-wallet2" aria-hidden="true"></i>
+                <p>You need an active account to send money.</p>
+                <a asp-controller="Accounts" asp-action="Index" class="btn btn-primary">See accounts</a>
+            </div>
+        }
+        else
+        {
+            <form asp-action="Create" method="post" autocomplete="off" data-submit-once>
+                <input type="hidden" asp-for="TransferKey" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="mb-4">
+                    <label asp-for="From" class="form-label"></label>
+                    <select asp-for="From" class="form-select" aria-describedby="from-hint">
+                        <option value="">Choose an account or card</option>
+                        @foreach (var endpoint in Model.Endpoints)
+                        {
+                            <option value="@endpoint.Value" data-currency="@endpoint.Currency" data-balance="@endpoint.BalanceValue">@endpoint.Label</option>
+                        }
+                    </select>
+                    <div id="from-hint" class="form-text" hidden></div>
+                    <span asp-validation-for="From" class="text-danger"></span>
                 </div>
-            }
-            else
-            {
-                <form asp-action="Create" method="post" autocomplete="off">
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-                    <div class="mb-4">
-                        <label asp-for="From" class="form-label"></label>
-                        <select asp-for="From" asp-items="Model.Sources" class="form-select">
-                            <option value="">Select source</option>
-                        </select>
-                        <span asp-validation-for="From" class="text-danger small"></span>
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="form-label">Send to</div>
-                        <div class="mode-switch">
-                            <div style="margin-bottom: 5px">
-                                <input type="radio" asp-for="DestinationMode" value="Own" id="mode-own" />
-                                <label for="mode-own"><i class="bi bi-wallet2"></i>My accounts &amp; cards</label>
-                            </div>
-                            <div style="margin-bottom: 5px">
-                                <input type="radio" asp-for="DestinationMode" value="CardNumber" id="mode-number" />
-                                <label for="mode-number"><i class="bi bi-credit-card-2-front"></i>A card number</label>
-                            </div>
-                            <div style="margin-bottom: 5px">
-                                <input type="radio" asp-for="DestinationMode" value="AccountNumber" id="mode-account" />
-                                <label for="mode-account"><i class="bi bi-bank"></i>An account number</label>
-                            </div>
+                <fieldset class="mb-3">
+                    <legend class="form-label fs-6">Send to</legend>
+                    <div class="mode-switch">
+                        <div>
+                            <input type="radio" asp-for="DestinationMode" value="Own" id="mode-own" />
+                            <label for="mode-own">My account or card</label>
+                        </div>
+                        <div>
+                            <input type="radio" asp-for="DestinationMode" value="AccountNumber" id="mode-account" />
+                            <label for="mode-account">Account number</label>
+                        </div>
+                        <div>
+                            <input type="radio" asp-for="DestinationMode" value="CardNumber" id="mode-number" />
+                            <label for="mode-number">Card number</label>
                         </div>
                     </div>
+                </fieldset>
 
-                    <div id="dest-own" class="mb-4">
-                        <label asp-for="To" class="form-label"></label>
-                        <select asp-for="To" asp-items="Model.Destinations" class="form-select">
-                            <option value="">Select destination</option>
-                        </select>
-                        <span asp-validation-for="To" class="text-danger small"></span>
+                <div id="dest-own" class="mb-4">
+                    <label asp-for="To" class="form-label"></label>
+                    <select asp-for="To" class="form-select">
+                        <option value="">Choose an account or card</option>
+                        @foreach (var endpoint in Model.Endpoints)
+                        {
+                            <option value="@endpoint.Value" data-currency="@endpoint.Currency">@endpoint.Label</option>
+                        }
+                    </select>
+                    <div id="no-destination" class="form-text" role="status" hidden>
+                        You have no other active <span data-currency-name></span> account or card. Money can only move within one currency.
                     </div>
+                    <span asp-validation-for="To" class="text-danger"></span>
+                </div>
 
-                    <div id="dest-number" class="mb-4">
-                        <label asp-for="ToCardNumber" class="form-label"></label>
-                        <input asp-for="ToCardNumber" class="form-control font-monospace" inputmode="numeric"
-                               autocomplete="off" maxlength="23" placeholder="0000 0000 0000 0000" />
-                        <div class="form-text">The money goes to the card's balance. Both sides must use the same currency.</div>
-                        <span asp-validation-for="ToCardNumber" class="text-danger small"></span>
-                    </div>
+                <div id="dest-number" class="mb-4">
+                    <label asp-for="ToCardNumber" class="form-label"></label>
+                    <input asp-for="ToCardNumber" class="form-control font-monospace" inputmode="numeric"
+                           autocomplete="off" maxlength="23" aria-describedby="card-hint" />
+                    <div id="card-hint" class="form-text">The card must use the same currency as the money you send.</div>
+                    <span asp-validation-for="ToCardNumber" class="text-danger"></span>
+                </div>
 
-                    <div id="dest-account" class="mb-4">
-                        <label asp-for="ToAccountNumber" class="form-label"></label>
-                        <input asp-for="ToAccountNumber" class="form-control font-monospace" inputmode="numeric"
-                               autocomplete="off" maxlength="14" placeholder="0000000000" />
-                        <div class="form-text">The 10-digit number of the recipient's account. Both sides must use the same currency.</div>
-                        <span asp-validation-for="ToAccountNumber" class="text-danger small"></span>
-                    </div>
+                <div id="dest-account" class="mb-4">
+                    <label asp-for="ToAccountNumber" class="form-label"></label>
+                    <input asp-for="ToAccountNumber" class="form-control font-monospace" inputmode="numeric"
+                           autocomplete="off" maxlength="14" aria-describedby="account-hint" />
+                    <div id="account-hint" class="form-text">10 digits. The account must use the same currency as the money you send.</div>
+                    <span asp-validation-for="ToAccountNumber" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-4">
-                        <label asp-for="Amount" class="form-label"></label>
-                        <input asp-for="Amount" type="number" step="0.01" min="0.01" class="form-control" placeholder="0.00" />
-                        <span asp-validation-for="Amount" class="text-danger small"></span>
+                <div class="mb-4">
+                    <label asp-for="Amount" class="form-label"></label>
+                    <div class="input-group">
+                        <input asp-for="Amount" type="number" inputmode="decimal" step="0.01" min="0.01" class="form-control" aria-describedby="amount-hint" />
+                        <span id="amount-currency" class="input-group-text" hidden></span>
                     </div>
+                    <div id="amount-hint" class="form-text" role="status" hidden></div>
+                    <span asp-validation-for="Amount" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-4">
-                        <label asp-for="Description" class="form-label"></label>
-                        <input asp-for="Description" class="form-control" maxlength="200" placeholder="Optional" />
-                        <span asp-validation-for="Description" class="text-danger small"></span>
-                    </div>
+                <div class="mb-4">
+                    <label asp-for="Description" class="form-label">Description (optional)</label>
+                    <input asp-for="Description" class="form-control" maxlength="200" />
+                    <span asp-validation-for="Description" class="text-danger"></span>
+                </div>
 
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i>Send</button>
-                        <a asp-action="Index" class="btn btn-light border">Cancel</a>
-                    </div>
-                </form>
-            }
-        </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">Send money</button>
+                    <a asp-action="Index" class="btn btn-light">Cancel</a>
+                </div>
+            </form>
+        }
     </div>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        (function() {
-            var ownBox = document.getElementById("dest-own");
-            var numberBox = document.getElementById("dest-number");
-            var accountBox = document.getElementById("dest-account");
-            var numberInput = document.getElementById("ToCardNumber");
-            var accountInput = document.getElementById("ToAccountNumber");
-            if (!ownBox || !numberBox || !accountBox) return;
-
-            function syncMode() {
-                var checked = document.querySelector('input[name="DestinationMode"]:checked');
-                var mode = checked ? checked.value : "Own";
-                ownBox.hidden = mode !== "Own";
-                numberBox.hidden = mode !== "CardNumber";
-                accountBox.hidden = mode !== "AccountNumber";
-            }
-            document.querySelectorAll('input[name="DestinationMode"]').forEach(function(radio) {
-                radio.addEventListener("change", syncMode);
-            });
-            syncMode();
-
-            if (accountInput) {
-                accountInput.addEventListener("input", function() {
-                    accountInput.value = accountInput.value.replace(/\D/g, "").slice(0, 10);
-                });
-            }
-
-            // Group the typed digits in fours: "4111111111111111" -> "4111 1111 1111 1111".
-            if (numberInput) {
-                numberInput.addEventListener("input", function() {
-                    var digits = numberInput.value.replace(/\D/g, "").slice(0, 19);
-                    numberInput.value = digits.replace(/(.{4})/g, "$1 ").trim();
-                });
-            }
-        })();
-    </script>
+    <script src="~/js/submit-once.js" asp-append-version="true"></script>
+    <script src="~/js/transfer.js" asp-append-version="true"></script>
 }

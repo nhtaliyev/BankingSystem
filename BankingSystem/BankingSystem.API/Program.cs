@@ -65,7 +65,10 @@ namespace BankingSystem.API
                     opt.Lockout.AllowedForNewUsers = true;
                     opt.Lockout.MaxFailedAccessAttempts = 5;
                     opt.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
-                }).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders();
+
+                    opt.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
+                }).AddEntityFrameworkStores<AppDbContext>().AddDefaultTokenProviders()
+                .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName);
 
                 builder.Services.AddJwtAuthentication(builder.Configuration);
                 builder.Services.AddAuthorization();
@@ -80,7 +83,21 @@ namespace BankingSystem.API
                     .ValidateDataAnnotations()
                     .ValidateOnStart();
 
+                builder.Services.AddOptions<EmailOptions>()
+                    .Bind(builder.Configuration.GetSection(EmailOptions.SectionName))
+                    .PostConfigure<IHostEnvironment>((options, environment) =>
+                    {
+                        if (!environment.IsDevelopment())
+                            return;
+
+                        options.Provider ??= EmailProvider.File;
+                        if (string.IsNullOrWhiteSpace(options.WebsiteUrl))
+                            options.WebsiteUrl = "https://localhost:7088";
+                    })
+                    .ValidateOnStart();
+
                 builder.Services.AddBankRateLimiting();
+                builder.Services.AddTrustedForwardedHeaders(builder.Configuration);
 
                 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
                 if (string.IsNullOrWhiteSpace(connectionString))
@@ -91,6 +108,8 @@ namespace BankingSystem.API
                 builder.Services.AddServices();
 
                 var app = builder.Build();
+
+                app.UseForwardedHeaders();
 
                 app.UseSerilogRequestLogging(options =>
                 {
@@ -130,14 +149,12 @@ namespace BankingSystem.API
             catch (Exception ex) when (ex is not HostAbortedException)
             {
                 Log.Fatal(ex, "Application terminated unexpectedly");
+                Environment.ExitCode = 1;
             }
             finally
             {
                 Log.CloseAndFlush();
             }
         }
-
-        private static string ClientKey(HttpContext context) =>
-            context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
     }
 }

@@ -4,6 +4,7 @@ using BankingSystem.Business.BankPolicies;
 using BankingSystem.Business.Exceptions;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Business.PaginatedLists;
+using BankingSystem.Core.Enums;
 using BankingSystem.Core.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,7 @@ namespace BankingSystem.Business.Implementations
         private readonly UserManager<AppUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAuditService _audit;
         private readonly TimeProvider _timeProvider;
         private readonly IMapper _mapper;
         private readonly ILogger<UserService> _logger;
@@ -24,6 +26,7 @@ namespace BankingSystem.Business.Implementations
             UserManager<AppUser> userManager,
             RoleManager<IdentityRole> roleManager,
             ICurrentUserService currentUser,
+            IAuditService audit,
             TimeProvider timeProvider,
             IMapper mapper,
             ILogger<UserService> logger)
@@ -31,6 +34,7 @@ namespace BankingSystem.Business.Implementations
             _userManager = userManager;
             _roleManager = roleManager;
             _currentUser = currentUser;
+            _audit = audit;
             _timeProvider = timeProvider;
             _mapper = mapper;
             _logger = logger;
@@ -40,21 +44,27 @@ namespace BankingSystem.Business.Implementations
 
         // ────────────────────────────── Read ──────────────────────────────
 
-        public async Task<PagedResult<UserGetDto>> GetAllUsersAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<UserGetDto>> GetAllUsersAsync(int page = 1, int pageSize = 20, string? search = null, CancellationToken cancellationToken = default)
         {
             EnsureAdmin("list users", target: null);
 
-            if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 20;
+            var query = _userManager.Users.AsNoTracking();
 
-            var query = _userManager.Users
-                .AsNoTracking()
-                .OrderBy(u => u.FullName)
-                .ThenBy(u => u.Id);
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim().ToLowerInvariant();
+                query = query.Where(u => u.FullName.ToLower().Contains(term)
+                    || u.Email!.ToLower().Contains(term)
+                    || (u.PhoneNumber != null && u.PhoneNumber.Contains(term)));
+            }
 
             var totalCount = await query.CountAsync(cancellationToken);
+            pageSize = Paging.NormalizeSize(pageSize, defaultSize: 20);
+            page = Paging.NormalizePage(page, pageSize, totalCount);
 
             var users = await query
+                .OrderBy(u => u.FullName)
+                .ThenBy(u => u.Id)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
@@ -102,6 +112,13 @@ namespace BankingSystem.Business.Implementations
             var user = await _userManager.FindByIdAsync(id)
                 ?? throw UserNotFound(id);
 
+            var isSelf = id == _currentUser.UserId;
+            if (!isSelf)
+                await EnsureCanManageAsync(user);
+
+            if (!string.Equals(user.Email, dto.Email, StringComparison.OrdinalIgnoreCase))
+                throw new BusinessValidationException("The email address cannot be changed here.");
+
             var phoneChanged = !string.Equals(user.PhoneNumber, dto.PhoneNumber, StringComparison.Ordinal);
             if (phoneChanged)
             {
@@ -114,6 +131,10 @@ namespace BankingSystem.Business.Implementations
 
             user.FullName = dto.FullName;
             user.Birthday = DateTime.SpecifyKind(dto.Birthday.Date, DateTimeKind.Utc);
+
+            if (!isSelf)
+                await _audit.RecordAsync(AuditAction.ProfileUpdated, id,
+                    phoneChanged ? "Profile updated, including the phone number" : "Profile updated", cancellationToken);
 
             var result = phoneChanged
                 ? await _userManager.SetPhoneNumberAsync(user, dto.PhoneNumber)
@@ -150,6 +171,8 @@ namespace BankingSystem.Business.Implementations
             user.RefreshToken = null;
             user.RefreshTokenExpiryTime = null;
 
+            await _audit.RecordAsync(AuditAction.UserDeactivated, id, "Customer deactivated and signed out", cancellationToken);
+
             var result = await _userManager.UpdateAsync(user);
             if (!result.Succeeded)
                 throw ToException(result, "Failed to deactivate user");
@@ -172,6 +195,8 @@ namespace BankingSystem.Business.Implementations
 
             if (!user.IsDeactivated)
                 throw new ConflictException("This account is not deactivated.");
+
+            await _audit.RecordAsync(AuditAction.UserReactivated, id, "Customer reactivated", cancellationToken);
 
             var result = await _userManager.SetLockoutEndDateAsync(user, null);
             if (!result.Succeeded)
@@ -202,6 +227,8 @@ namespace BankingSystem.Business.Implementations
             if (roles.Contains(role))
                 throw new ConflictException($"User already has role '{role}'.");
 
+            await _audit.RecordAsync(AuditAction.RoleAssigned, userId, $"Role {role} assigned", cancellationToken);
+
             var result = await _userManager.AddToRoleAsync(user, role);
             if (!result.Succeeded)
                 throw ToException(result, "Failed to assign role");
@@ -227,6 +254,8 @@ namespace BankingSystem.Business.Implementations
 
             if (!roles.Contains(role))
                 throw new ConflictException($"User does not have role '{role}'.");
+
+            await _audit.RecordAsync(AuditAction.RoleRemoved, userId, $"Role {role} removed", cancellationToken);
 
             var result = await _userManager.RemoveFromRoleAsync(user, role);
             if (!result.Succeeded)

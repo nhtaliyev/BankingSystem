@@ -1,0 +1,19 @@
+@model BankingSystem.MVC.ViewModels.Transactions.TransactionViewModel
+<a class="tx-item" asp-area="" asp-controller="Transactions" asp-action="Details" asp-route-id="@Model.Id">
+    <span class="tx-icon @Model.IconCssClass"><i class="bi @Model.IconName" aria-hidden="true"></i></span>
+    <span class="tx-body">
+        <span class="tx-title">@Model.Title</span>
+        <span class="tx-sub"><time datetime="@Model.CreatedAt.ToString("o")" data-local>@Model.CreatedAtDisplay</time></span>
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <span class="tx-sub">@Model.Description</span>
+        }
+    </span>
+    <span class="tx-side">
+        <span class="tx-amount d-block @Model.AmountCssClass">@Model.AmountDisplay @Model.Currency</span>
+        @if (Model.Status != TransactionStatus.Completed)
+        {
+            <partial name="_TransactionStatusBadge" model="Model.Status" />
+        }
+    </span>
+</a>

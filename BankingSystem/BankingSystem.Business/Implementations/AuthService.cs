@@ -1,6 +1,7 @@
 ﻿using BankingSystem.Business.DTOs.AuthDTOs;
 using BankingSystem.Business.DTOs.TokenDtos;
 using BankingSystem.Business.Exceptions;
+using BankingSystem.Business.ExternalServices.Interfaces;
 using BankingSystem.Business.Interfaces;
 using BankingSystem.Core.Models;
 using Microsoft.AspNetCore.Identity;
@@ -29,6 +30,7 @@ namespace BankingSystem.Business.Implementations
         private readonly SignInManager<AppUser> _signInManager;
         private readonly IConfiguration _configuration;
         private readonly ICurrentUserService _currentUser;
+        private readonly IAccountEmails _emails;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<AuthService> _logger;
 
@@ -37,6 +39,7 @@ namespace BankingSystem.Business.Implementations
             SignInManager<AppUser> signInManager,
             IConfiguration configuration,
             ICurrentUserService currentUser,
+            IAccountEmails emails,
             TimeProvider timeProvider,
             ILogger<AuthService> logger)
         {
@@ -44,6 +47,7 @@ namespace BankingSystem.Business.Implementations
             _signInManager = signInManager;
             _configuration = configuration;
             _currentUser = currentUser;
+            _emails = emails;
             _timeProvider = timeProvider;
             _logger = logger;
         }
@@ -88,6 +92,8 @@ namespace BankingSystem.Business.Implementations
             await AssignCustomerRoleOrRollbackAsync(appUser);
 
             _logger.LogInformation("User {UserId} registered", appUser.Id);
+
+            await _emails.SendConfirmationLinkAsync(appUser);
         }
 
         // ────────────────────────────── Login ──────────────────────────────
@@ -139,9 +145,18 @@ namespace BankingSystem.Business.Implementations
                 throw new UnauthorizedException("Invalid or expired refresh token");
             }
 
-            if (await _userManager.IsLockedOutAsync(appUser))
+            // A session issued before the phone number, password or roles changed must not come back through a refresh.
+            if (principal.FindFirstValue(SecurityStampClaimType) != appUser.SecurityStamp)
             {
-                _logger.LogWarning("Refresh refused: account of user {UserId} is locked out", appUser.Id);
+                _logger.LogWarning("Refresh refused: the security stamp of user {UserId} has changed", appUser.Id);
+                throw new UnauthorizedException("Invalid or expired refresh token");
+            }
+
+            // Only deactivation ends a session. The temporary lockout after wrong passwords does not, otherwise anyone
+            // who knows a customer's email could log them out.
+            if (appUser.IsDeactivated)
+            {
+                _logger.LogWarning("Refresh refused: account of user {UserId} is deactivated", appUser.Id);
                 throw new UnauthorizedException("Invalid or expired refresh token");
             }
 
@@ -201,6 +216,8 @@ namespace BankingSystem.Business.Implementations
             await RevokeAfterPasswordChangeAsync(appUser);
 
             _logger.LogInformation("Password changed for user {UserId}", userId);
+
+            _emails.SendPasswordChangedNotice(appUser);
         }
 
         public async Task ForgotPasswordAsync(ForgotPasswordDto dto, CancellationToken cancellationToken = default)
@@ -213,11 +230,15 @@ namespace BankingSystem.Business.Implementations
                 return;
             }
 
-            var token = await _userManager.GeneratePasswordResetTokenAsync(appUser);
+            if (appUser.IsDeactivated)
+            {
+                _logger.LogWarning("Password reset requested for deactivated user {UserId}; no email sent", appUser.Id);
+                return;
+            }
 
-            _ = token;
+            var sent = await _emails.SendPasswordResetLinkAsync(appUser);
 
-            _logger.LogInformation("Password reset requested for user {UserId}", appUser.Id);
+            _logger.LogInformation("Password reset requested for user {UserId} (new link: {LinkCreated})", appUser.Id, sent);
         }
 
         public async Task ResetPasswordAsync(ResetPasswordDto dto, CancellationToken cancellationToken = default)
@@ -226,9 +247,9 @@ namespace BankingSystem.Business.Implementations
                 throw new BusinessValidationException("New password and confirmation do not match");
 
             var appUser = await _userManager.FindByEmailAsync(dto.Email);
-            if (appUser == null)
+            if (appUser == null || appUser.IsDeactivated)
             {
-                _logger.LogWarning("Password reset attempted for unknown email {MaskedEmail}", MaskEmail(dto.Email));
+                _logger.LogWarning("Password reset attempted for unknown or deactivated email {MaskedEmail}", MaskEmail(dto.Email));
                 throw new BadRequestException(InvalidResetMessage);
             }
 
@@ -245,9 +266,14 @@ namespace BankingSystem.Business.Implementations
             }
 
             await RevokeAfterPasswordChangeAsync(appUser);
+
+            // The customer has proved who they are, so a lockout from earlier wrong passwords no longer applies.
             await _userManager.ResetAccessFailedCountAsync(appUser);
+            await _userManager.SetLockoutEndDateAsync(appUser, null);
 
             _logger.LogInformation("Password reset completed for user {UserId}", appUser.Id);
+
+            _emails.SendPasswordChangedNotice(appUser);
         }
 
         public async Task ConfirmEmailAsync(ConfirmEmailDto dto, CancellationToken cancellationToken = default)
@@ -264,6 +290,22 @@ namespace BankingSystem.Business.Implementations
             }
 
             _logger.LogInformation("Email confirmed for user {UserId}", appUser.Id);
+        }
+
+        public async Task ResendConfirmationAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            EnsureSelf(userId);
+
+            var appUser = await _userManager.FindByIdAsync(userId)
+                ?? throw new NotFoundException("User not found");
+
+            if (appUser.EmailConfirmed)
+                throw new ConflictException("Your email address is already confirmed.");
+
+            if (!await _emails.SendConfirmationLinkAsync(appUser))
+                throw new ConflictException("We sent you a link less than a minute ago. Check your inbox or try again shortly.");
+
+            _logger.LogInformation("Confirmation link sent again to user {UserId}", userId);
         }
 
         // ───────────────────────────── Helpers ─────────────────────────────

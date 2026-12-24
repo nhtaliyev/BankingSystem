@@ -1,0 +1,47 @@
+@model CardsPageViewModel
+@using BankingSystem.MVC.ViewModels.Cards
+@{
+    ViewData["Title"] = "Cards";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Cards</h1>
+        <p>To get another card, open the account it should belong to.</p>
+    </div>
+</div>
+
+@if (Model.Accounts.All(a => a.Cards.Count == 0))
+{
+    <div class="bank-panel empty-state">
+        <i class="bi bi-credit-card-2-front" aria-hidden="true"></i>
+        @if (Model.Accounts.Count == 0)
+        {
+            <p>A card belongs to an account, so open an account first.</p>
+            <a class="btn btn-primary" asp-controller="Accounts" asp-action="Create">Open your first account</a>
+        }
+        else
+        {
+            <p>You have no cards. Choose an account to issue one.</p>
+            <a class="btn btn-primary" asp-controller="Accounts" asp-action="Index">Choose an account</a>
+        }
+    </div>
+}
+
+@foreach (var account in Model.Accounts.Where(a => a.Cards.Count > 0))
+{
+    <section class="mb-5">
+        <h2 class="panel-title">
+            @account.Currency account
+            <a asp-controller="Accounts" asp-action="Details" asp-route-id="@account.Id">@account.AccountNumber</a>
+        </h2>
+        <div class="tile-grid">
+            @foreach (var card in account.Cards.OrderBy(c => c.Status is CardStatus.Closed or CardStatus.Expired))
+            {
+                <a asp-action="Details" asp-route-id="@card.Id" class="card-link">
+                    <partial name="_CreditCard" model="card" />
+                </a>
+            }
+        </div>
+    </section>
+}

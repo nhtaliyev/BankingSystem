@@ -17,10 +17,7 @@ namespace BankingSystem.MVC.Services.Portfolio
         public async Task<UserPortfolio> LoadAsync(CancellationToken cancellationToken = default)
         {
             var accounts = await _accountsApi.GetMineAsync(cancellationToken);
-
-            var cards = new List<CardResponse>();
-            foreach (var account in accounts)
-                cards.AddRange(await _cardsApi.GetByAccountAsync(account.Id, cancellationToken));
+            var cards = await _cardsApi.GetMineAsync(cancellationToken);
 
             return new UserPortfolio(accounts, cards);
         }

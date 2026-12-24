@@ -11,8 +11,9 @@ namespace BankingSystem.API.RateLimiting
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+                // Per user once signed in: the website calls the API for everyone, so one address stands for many customers.
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-                    RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(100)));
+                    RateLimitPartition.GetFixedWindowLimiter(UserKey(context), _ => PerMinute(100)));
 
                 options.AddPolicy(RateLimitPolicies.Auth, context =>
                     RateLimitPartition.GetFixedWindowLimiter(ClientKey(context), _ => PerMinute(10)));

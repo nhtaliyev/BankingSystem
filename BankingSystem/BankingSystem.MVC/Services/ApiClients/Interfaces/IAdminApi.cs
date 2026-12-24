@@ -5,7 +5,7 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
 {
     public interface IAdminApi
     {
-        Task<PagedResponse<UserResponse>> GetUsersAsync(int page, int pageSize, CancellationToken cancellationToken = default);
+        Task<PagedResponse<UserResponse>> GetUsersAsync(int page, int pageSize, string? search = null, CancellationToken cancellationToken = default);
         Task<UserResponse> GetUserAsync(string userId, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<string>> GetUserRolesAsync(string userId, CancellationToken cancellationToken = default);
         Task DeactivateUserAsync(string userId, CancellationToken cancellationToken = default);
@@ -19,7 +19,10 @@ namespace BankingSystem.MVC.Services.ApiClients.Interfaces
         Task<IReadOnlyList<AccountResponse>> GetAccountsOfUserAsync(string userId, CancellationToken cancellationToken = default);
         Task BlockAccountAsync(int accountId, CancellationToken cancellationToken = default);
         Task UnblockAccountAsync(int accountId, CancellationToken cancellationToken = default);
-        Task DepositAsync(DepositRequest request, CancellationToken cancellationToken = default);
+        Task DepositAsync(DepositRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default);
+        Task WithdrawAsync(WithdrawalRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default);
+
+        Task<PagedResponse<AuditEntryResponse>> GetAuditLogAsync(int page, int pageSize, string? userId, CancellationToken cancellationToken = default);
 
         Task<IReadOnlyList<CardResponse>> GetCardsOfAccountAsync(int accountId, CancellationToken cancellationToken = default);
         Task BlockCardAsync(int cardId, CancellationToken cancellationToken = default);

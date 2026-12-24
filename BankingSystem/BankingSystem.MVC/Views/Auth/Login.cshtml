@@ -4,57 +4,41 @@
     ViewData["Title"] = "Log in";
 }
 
-<h1 class="mb-1">Welcome back</h1>
-<p class="text-muted mb-4">Log in to manage your accounts and cards.</p>
+<h1 class="mb-4">Log in</h1>
 
 <form asp-action="Login" method="post">
     @* ModelOnly = shows only form-level errors (e.g. "Invalid credentials"); field errors appear under their inputs. *@
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
     <input type="hidden" asp-for="ReturnUrl" />
 
     <div class="mb-3">
         <label asp-for="Email" class="form-label"></label>
-        <input asp-for="Email" class="form-control" autocomplete="username" placeholder="you@example.com" />
-        <span asp-validation-for="Email" class="text-danger small"></span>
+        <input asp-for="Email" class="form-control" autocomplete="username" />
+        <span asp-validation-for="Email" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="Password" class="form-label"></label>
-        <div class="input-group">
-            <input asp-for="Password" class="form-control" autocomplete="current-password" />
-            <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Show password" aria-pressed="false">Show</button>
+        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+        <span asp-validation-for="Password" class="text-danger"></span>
+    </div>
+
+    <div class="d-flex justify-content-between mb-4">
+        <div class="form-check">
+            <input asp-for="RememberMe" class="form-check-input" />
+            <label asp-for="RememberMe" class="form-check-label"></label>
         </div>
-        <span asp-validation-for="Password" class="text-danger small"></span>
+        <a asp-action="ForgotPassword">Forgot password?</a>
     </div>
 
-    <div class="form-check mb-4">
-        <input asp-for="RememberMe" class="form-check-input" />
-        <label asp-for="RememberMe" class="form-check-label"></label>
-    </div>
-
-    <button type="submit" class="btn btn-primary w-100 py-2">Log in</button>
+    <button type="submit" class="btn btn-primary w-100">Log in</button>
 </form>
 
-<p class="mt-4 text-center text-muted">
-    New here? <a asp-action="Register" class="fw-semibold">Create an account</a>
+<p class="mt-4 mb-0 text-muted">
+    New to the bank? <a asp-action="Register">Create a profile</a>
 </p>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
-    <script>
-        (() => {
-            const password = document.getElementById('Password');
-            const toggle = document.getElementById('togglePassword');
-            if (!password || !toggle) return;
-
-            toggle.addEventListener('click', () => {
-                const showing = password.type === 'password';
-                password.type = showing ? 'text' : 'password';
-                toggle.textContent = showing ? 'Hide' : 'Show';
-                toggle.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
-                toggle.setAttribute('aria-pressed', String(showing));
-            });
-        })();
-    </script>
 }

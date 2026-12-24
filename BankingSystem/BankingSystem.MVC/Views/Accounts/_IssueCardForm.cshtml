@@ -1,0 +1,6 @@
+@model int
+<form asp-controller="Cards" asp-action="Create" method="post"
+      data-confirm="Issue a new card for this account? The bank sets its daily limit." data-confirm-label="Issue card">
+    <input type="hidden" name="accountId" value="@Model" />
+    <button type="submit" class="btn btn-primary">Issue a card</button>
+</form>

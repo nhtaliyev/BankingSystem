@@ -10,6 +10,7 @@ using BankingSystem.Core.Models;
 using BankingSystem.Core.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 using System.Linq.Expressions;
 
 namespace BankingSystem.Business.Implementations
@@ -17,12 +18,14 @@ namespace BankingSystem.Business.Implementations
     public class TransactionService : ITransactionService
     {
         private const int MoneyDecimals = 2;
+        private const int MaxIdempotencyKeyLength = 64;
 
         private readonly IGenericRepository<Transaction> _transactionRepository;
         private readonly IGenericRepository<Account> _accountRepository;
         private readonly IGenericRepository<Card> _cardRepository;
         private readonly ICurrentUserService _currentUser;
         private readonly ICardEncryptionService _cardEncryption;
+        private readonly IAuditService _audit;
         private readonly TimeProvider _timeProvider;
         private readonly IMapper _mapper;
         private readonly ILogger<TransactionService> _logger;
@@ -33,6 +36,7 @@ namespace BankingSystem.Business.Implementations
             IGenericRepository<Card> cardRepository,
             ICurrentUserService currentUser,
             ICardEncryptionService cardEncryption,
+            IAuditService audit,
             TimeProvider timeProvider,
             IMapper mapper,
             ILogger<TransactionService> logger)
@@ -42,6 +46,7 @@ namespace BankingSystem.Business.Implementations
             _cardRepository = cardRepository;
             _currentUser = currentUser;
             _cardEncryption = cardEncryption;
+            _audit = audit;
             _timeProvider = timeProvider;
             _mapper = mapper;
             _logger = logger;
@@ -49,9 +54,11 @@ namespace BankingSystem.Business.Implementations
 
         private DateTime UtcNow => _timeProvider.GetUtcNow().UtcDateTime;
 
-        public async Task<TransactionGetDto> TransferAsync(string appUserId, TransactionCreateDto dto, CancellationToken cancellationToken = default)
+        public async Task<TransactionGetDto> TransferAsync(
+            string appUserId, TransactionCreateDto dto, string? idempotencyKey = null, CancellationToken cancellationToken = default)
         {
             EnsureCaller(appUserId);
+            EnsureValidKey(idempotencyKey);
 
             if (dto.Amount <= 0)
                 throw new BadRequestException("Amount must be greater than zero.");
@@ -68,6 +75,26 @@ namespace BankingSystem.Business.Implementations
                 (dto.FromCardId.HasValue && dto.FromCardId == dto.ToCardId))
                 throw new InvalidTransactionException("Source and destination cannot be the same.");
 
+            var transaction = await ExecuteOnceAsync(
+                appUserId,
+                idempotencyKey,
+                isSameRequest: t => t.Type == TransactionType.Transfer
+                                 && t.FromAccountId == dto.FromAccountId
+                                 && t.FromCardId == dto.FromCardId
+                                 && t.ToAccountId == dto.ToAccountId
+                                 && t.ToCardId == dto.ToCardId
+                                 && t.Amount == dto.Amount
+                                 && t.Currency == dto.Currency
+                                 && t.Description == dto.Description,
+                execute: () => ExecuteTransferAsync(appUserId, dto, idempotencyKey, cancellationToken),
+                cancellationToken);
+
+            return _mapper.Map<TransactionGetDto>(transaction);
+        }
+
+        private async Task<Transaction> ExecuteTransferAsync(
+            string appUserId, TransactionCreateDto dto, string? idempotencyKey, CancellationToken cancellationToken)
+        {
             var source = await LoadSideAsync(dto.FromAccountId, dto.FromCardId, "Source", cancellationToken);
             if (source.OwnerId != appUserId)
             {
@@ -127,6 +154,8 @@ namespace BankingSystem.Business.Implementations
                 Type = TransactionType.Transfer,
                 Status = TransactionStatus.Completed,
                 Description = dto.Description,
+                InitiatedByUserId = appUserId,
+                IdempotencyKey = idempotencyKey,
                 CreatedTime = now,
                 UpdatedTime = now
             };
@@ -151,7 +180,7 @@ namespace BankingSystem.Business.Implementations
                 transaction.Id, transaction.Amount, transaction.Currency,
                 dto.FromAccountId, dto.FromCardId, dto.ToAccountId, dto.ToCardId, appUserId);
 
-            return _mapper.Map<TransactionGetDto>(transaction);
+            return transaction;
         }
 
         private async Task<TransactionCreateDto> ResolveTypedDestinationAsync(
@@ -202,7 +231,8 @@ namespace BankingSystem.Business.Implementations
         }
 
         // Admin only:
-        public async Task<TransactionGetDto> DepositAsync(DepositDto dto, CancellationToken cancellationToken = default)
+        public async Task<TransactionGetDto> DepositAsync(
+            DepositDto dto, string? idempotencyKey = null, CancellationToken cancellationToken = default)
         {
             if (!_currentUser.IsAdmin)
             {
@@ -213,11 +243,29 @@ namespace BankingSystem.Business.Implementations
                 throw new ForbiddenException("This action requires the Admin role.");
             }
 
+            EnsureValidKey(idempotencyKey);
+
             if (dto.Amount <= 0)
                 throw new BadRequestException("Amount must be greater than zero.");
             if (decimal.Round(dto.Amount, MoneyDecimals) != dto.Amount)
                 throw new BadRequestException($"Amount can have at most {MoneyDecimals} decimal places.");
 
+            var transaction = await ExecuteOnceAsync(
+                _currentUser.UserId,
+                idempotencyKey,
+                isSameRequest: t => t.Type == TransactionType.Deposit
+                                 && t.ToAccountId == dto.AccountId
+                                 && t.Amount == dto.Amount
+                                 && t.Description == dto.Description,
+                execute: () => ExecuteDepositAsync(dto, idempotencyKey, cancellationToken),
+                cancellationToken);
+
+            return _mapper.Map<TransactionGetDto>(transaction);
+        }
+
+        private async Task<Transaction> ExecuteDepositAsync(
+            DepositDto dto, string? idempotencyKey, CancellationToken cancellationToken)
+        {
             var account = await _accountRepository.GetByIdAsync(dto.AccountId, cancellationToken)
                 ?? throw new NotFoundException("Account was not found.");
 
@@ -238,11 +286,14 @@ namespace BankingSystem.Business.Implementations
                 Type = TransactionType.Deposit,
                 Status = TransactionStatus.Completed,
                 Description = dto.Description,
+                InitiatedByUserId = _currentUser.UserId,
+                IdempotencyKey = idempotencyKey,
                 CreatedTime = now,
                 UpdatedTime = now
             };
 
             await _transactionRepository.AddAsync(transaction, cancellationToken);
+            await RecordCashMovementAsync(AuditAction.Deposit, account, dto.Amount, "to", cancellationToken);
 
             try
             {
@@ -261,8 +312,102 @@ namespace BankingSystem.Business.Implementations
                 "Deposit {TransactionId} completed: {Amount} {Currency} into account {AccountId} by admin {AdminId}",
                 transaction.Id, transaction.Amount, transaction.Currency, account.Id, _currentUser.UserId);
 
+            return transaction;
+        }
+
+        // Admin only:
+        public async Task<TransactionGetDto> WithdrawAsync(
+            WithdrawalDto dto, string? idempotencyKey = null, CancellationToken cancellationToken = default)
+        {
+            if (!_currentUser.IsAdmin)
+            {
+                _logger.LogWarning(
+                    "Access denied: user {UserId} tried to make a withdrawal without the Admin role",
+                    _currentUser.UserId);
+
+                throw new ForbiddenException("This action requires the Admin role.");
+            }
+
+            EnsureValidKey(idempotencyKey);
+
+            if (dto.Amount <= 0)
+                throw new BadRequestException("Amount must be greater than zero.");
+            if (decimal.Round(dto.Amount, MoneyDecimals) != dto.Amount)
+                throw new BadRequestException($"Amount can have at most {MoneyDecimals} decimal places.");
+
+            var transaction = await ExecuteOnceAsync(
+                _currentUser.UserId,
+                idempotencyKey,
+                isSameRequest: t => t.Type == TransactionType.Withdrawal
+                                 && t.FromAccountId == dto.AccountId
+                                 && t.Amount == dto.Amount
+                                 && t.Description == dto.Description,
+                execute: () => ExecuteWithdrawalAsync(dto, idempotencyKey, cancellationToken),
+                cancellationToken);
+
             return _mapper.Map<TransactionGetDto>(transaction);
         }
+
+        private async Task<Transaction> ExecuteWithdrawalAsync(
+            WithdrawalDto dto, string? idempotencyKey, CancellationToken cancellationToken)
+        {
+            var account = await _accountRepository.GetByIdAsync(dto.AccountId, cancellationToken)
+                ?? throw new NotFoundException("Account was not found.");
+
+            var now = UtcNow;
+            var side = new TransferSide { Account = account };
+
+            var problem = FindProblem(side, "Account", now);
+            if (problem is not null)
+                throw problem;
+
+            if (account.Balance < dto.Amount)
+                throw new InsufficientFundsException("Insufficient funds.");
+
+            side.Debit(dto.Amount, now);
+
+            var transaction = new Transaction
+            {
+                FromAccountId = account.Id,
+                Amount = dto.Amount,
+                Currency = account.Currency,
+                Type = TransactionType.Withdrawal,
+                Status = TransactionStatus.Completed,
+                Description = dto.Description,
+                InitiatedByUserId = _currentUser.UserId,
+                IdempotencyKey = idempotencyKey,
+                CreatedTime = now,
+                UpdatedTime = now
+            };
+
+            await _transactionRepository.AddAsync(transaction, cancellationToken);
+            await RecordCashMovementAsync(AuditAction.Withdrawal, account, dto.Amount, "from", cancellationToken);
+
+            try
+            {
+                await _transactionRepository.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _logger.LogWarning(
+                    "Concurrency conflict while withdrawing {Amount} {Currency} from account {AccountId} (admin {AdminId})",
+                    dto.Amount, account.Currency, account.Id, _currentUser.UserId);
+
+                throw new ConflictException("The balance changed while processing. Please retry.");
+            }
+
+            _logger.LogInformation(
+                "Withdrawal {TransactionId} completed: {Amount} {Currency} from account {AccountId} by admin {AdminId}",
+                transaction.Id, transaction.Amount, transaction.Currency, account.Id, _currentUser.UserId);
+
+            return transaction;
+        }
+
+        private Task RecordCashMovementAsync(
+            AuditAction action, Account account, decimal amount, string direction, CancellationToken cancellationToken) =>
+            _audit.RecordAsync(action, account.AppUserId,
+                string.Create(CultureInfo.InvariantCulture, $"{amount:N2} {account.Currency} {direction} account {account.AccountNumber}"),
+                cancellationToken);
 
         // Admin only: 
         public async Task<PagedResult<TransactionAdminListDto>> GetAllAsync(
@@ -275,9 +420,6 @@ namespace BankingSystem.Business.Implementations
                 throw new ForbiddenException("This action requires the Admin role.");
             }
 
-            if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 10;
-
             var query = _transactionRepository.GetByExpression(asNoTracking: true);
             if (type is not null)
                 query = query.Where(t => t.Type == type.Value);
@@ -285,6 +427,8 @@ namespace BankingSystem.Business.Implementations
                 query = query.Where(t => t.Status == status.Value);
 
             var totalCount = await query.CountAsync(cancellationToken);
+            pageSize = Paging.NormalizeSize(pageSize, defaultSize: 10);
+            page = Paging.NormalizePage(page, pageSize, totalCount);
 
             var items = await query
                 .OrderByDescending(t => t.CreatedTime)
@@ -325,12 +469,10 @@ namespace BankingSystem.Business.Implementations
             var transaction = await _transactionRepository
                 .GetByExpression(asNoTracking: true, expression: OwnedBy(appUserId))
                 .Where(t => t.Id == transactionId)
+                .Select(ToDto)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (transaction is null)
-                throw new NotFoundException("Transaction was not found.");
-
-            return _mapper.Map<TransactionGetDto>(transaction);
+            return transaction ?? throw new NotFoundException("Transaction was not found.");
         }
 
         public async Task<PagedResult<TransactionGetDto>> GetMyTransactionsAsync(
@@ -338,27 +480,88 @@ namespace BankingSystem.Business.Implementations
         {
             EnsureCaller(appUserId);
 
-            if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 10;
-
             var query = _transactionRepository.GetByExpression(asNoTracking: true, expression: OwnedBy(appUserId));
 
             var totalCount = await query.CountAsync(cancellationToken);
+            pageSize = Paging.NormalizeSize(pageSize, defaultSize: 10);
+            page = Paging.NormalizePage(page, pageSize, totalCount);
 
             var items = await query
                 .OrderByDescending(t => t.CreatedTime)
                 .ThenByDescending(t => t.Id)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
+                .Select(ToDto)
                 .ToListAsync(cancellationToken);
 
             return new PagedResult<TransactionGetDto>
             {
-                Items = _mapper.Map<List<TransactionGetDto>>(items),
+                Items = items,
                 TotalCount = totalCount,
                 Page = page,
                 PageSize = pageSize
             };
+        }
+
+        // ─────────────────────── Moving money only once ───────────────────────
+
+        // Runs the operation, unless this user already completed it with the same key: then the first result is returned
+        // and no money moves. Without a key every call is a new operation.
+        private async Task<Transaction> ExecuteOnceAsync(
+            string userId, string? idempotencyKey, Func<Transaction, bool> isSameRequest,
+            Func<Task<Transaction>> execute, CancellationToken cancellationToken)
+        {
+            if (idempotencyKey is null)
+                return await execute();
+
+            var previous = await FindByKeyAsync(userId, idempotencyKey, cancellationToken);
+            if (previous is not null)
+                return Replay(previous, userId, isSameRequest);
+
+            try
+            {
+                return await execute();
+            }
+            catch (Exception ex) when (ex is AppException or DbUpdateException)
+            {
+                // The same request may have completed a moment ago in parallel. That makes this one fail on the row
+                // version, on the unique key, or on a rule such as the balance that the first one already used up.
+                previous = await FindByKeyAsync(userId, idempotencyKey, cancellationToken);
+                if (previous is null)
+                    throw;
+
+                return Replay(previous, userId, isSameRequest);
+            }
+        }
+
+        private Task<Transaction?> FindByKeyAsync(string userId, string idempotencyKey, CancellationToken cancellationToken) =>
+            _transactionRepository
+                .GetByExpression(asNoTracking: true,
+                    expression: t => t.InitiatedByUserId == userId && t.IdempotencyKey == idempotencyKey)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        private Transaction Replay(Transaction previous, string userId, Func<Transaction, bool> isSameRequest)
+        {
+            if (!isSameRequest(previous))
+            {
+                _logger.LogWarning(
+                    "User {UserId} reused the idempotency key of transaction {TransactionId} for a different request",
+                    userId, previous.Id);
+
+                throw new IdempotencyKeyReusedException("This idempotency key was already used for a different transaction.");
+            }
+
+            _logger.LogInformation(
+                "Repeated request by user {UserId}: returning transaction {TransactionId}, no money was moved",
+                userId, previous.Id);
+
+            return previous;
+        }
+
+        private static void EnsureValidKey(string? idempotencyKey)
+        {
+            if (idempotencyKey is not null && (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > MaxIdempotencyKeyLength))
+                throw new BadRequestException($"The idempotency key must have between 1 and {MaxIdempotencyKeyLength} characters.");
         }
 
         // ───────────────────────────── Helpers ─────────────────────────────
@@ -455,6 +658,23 @@ namespace BankingSystem.Business.Implementations
 
             throw new ForbiddenException("You can only perform this action for your own account.");
         }
+
+        private static readonly Expression<Func<Transaction, TransactionGetDto>> ToDto = t => new TransactionGetDto(
+            t.Id,
+            t.FromAccountId,
+            t.ToAccountId,
+            t.FromCardId,
+            t.ToCardId,
+            t.Amount,
+            t.Currency,
+            t.Type,
+            t.Status,
+            t.Description,
+            t.CreatedTime,
+            t.FromAccount != null ? t.FromAccount.AccountNumber.Substring(t.FromAccount.AccountNumber.Length - 4) : null,
+            t.FromCard != null ? t.FromCard.CardNumberLast4 : null,
+            t.ToAccount != null ? t.ToAccount.AccountNumber.Substring(t.ToAccount.AccountNumber.Length - 4) : null,
+            t.ToCard != null ? t.ToCard.CardNumberLast4 : null);
 
         private static Expression<Func<Transaction, bool>> OwnedBy(string userId) =>
             t => (t.FromAccount != null && t.FromAccount.AppUserId == userId)

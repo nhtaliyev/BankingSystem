@@ -1,0 +1,52 @@
+@model AuditLogViewModel
+@{
+    ViewData["Title"] = "Audit log";
+}
+
+<div class="page-header">
+    <h1>Audit log</h1>
+    @if (!string.IsNullOrWhiteSpace(Model.UserId))
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Customers" asp-action="Details" asp-route-id="@Model.UserId" class="btn btn-light">Back to customer</a>
+            <a asp-action="Index" class="btn btn-light">Show everyone</a>
+        </div>
+    }
+</div>
+
+<div class="bank-panel">
+    @if (Model.Entries.Items.Count == 0)
+    {
+        <div class="empty-state">Changes that administrators make will show up here.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle table--stack">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Administrator</th>
+                        <th scope="col">Action</th>
+                        <th scope="col">Customer</th>
+                        <th scope="col">Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var entry in Model.Entries.Items)
+                    {
+                        <tr>
+                            <td data-label="Date" class="text-nowrap"><time datetime="@entry.CreatedAt.ToString("o")" data-local>@entry.CreatedAtDisplay</time></td>
+                            <td data-label="Administrator"><a asp-controller="Customers" asp-action="Details" asp-route-id="@entry.ActorUserId">@entry.ActorName</a></td>
+                            <td data-label="Action">@entry.ActionDisplay</td>
+                            <td data-label="Customer"><a asp-controller="Customers" asp-action="Details" asp-route-id="@entry.TargetUserId">@entry.TargetName</a></td>
+                            <td data-label="Details" class="text-break">@entry.Details</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <partial name="_Pager" model="Model.Entries" />
+</div>

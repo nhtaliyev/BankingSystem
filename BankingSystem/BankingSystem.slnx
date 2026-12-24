@@ -10,4 +10,5 @@
   <Project Path="BankingSystem.Core/BankingSystem.Core.csproj" />
   <Project Path="BankingSystem.Data/BankingSystem.Data.csproj" />
   <Project Path="BankingSystem.MVC/BankingSystem.MVC.csproj" Id="05b2fd48-c052-45cb-8552-8f072c3e22f9" />
+  <Project Path="BankingSystem.Tests/BankingSystem.Tests.csproj" />
 </Solution>

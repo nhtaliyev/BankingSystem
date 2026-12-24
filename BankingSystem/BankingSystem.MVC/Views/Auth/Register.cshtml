@@ -1,58 +1,59 @@
 @model RegisterViewModel
 @{
     Layout = "_AuthLayout";
-    ViewData["Title"] = "Register";
+    ViewData["Title"] = "Create a profile";
 }
 
-<h1 class="mb-1">Create your account</h1>
-<p class="text-muted mb-4">It takes a minute. You can open your first bank account right after.</p>
+<h1 class="mb-1">Create a profile</h1>
+<p class="text-muted mb-4">You can open your first account right after.</p>
 
 <form asp-action="Register" method="post">
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
     <div class="mb-3">
         <label asp-for="FullName" class="form-label"></label>
         <input asp-for="FullName" class="form-control" autocomplete="name" />
-        <span asp-validation-for="FullName" class="text-danger small"></span>
+        <span asp-validation-for="FullName" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="Email" class="form-label"></label>
         <input asp-for="Email" class="form-control" autocomplete="email" />
-        <span asp-validation-for="Email" class="text-danger small"></span>
+        <span asp-validation-for="Email" class="text-danger"></span>
     </div>
 
     <div class="row">
         <div class="col-sm-6 mb-3">
             <label asp-for="PhoneNumber" class="form-label"></label>
-            <input asp-for="PhoneNumber" class="form-control" type="tel" placeholder="+994501234567" autocomplete="tel" />
-            <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+            <input asp-for="PhoneNumber" class="form-control" type="tel" autocomplete="tel" />
+            <div class="form-text">For example +994501234567</div>
+            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
         </div>
         <div class="col-sm-6 mb-3">
             <label asp-for="Birthday" class="form-label"></label>
             <input asp-for="Birthday" class="form-control" autocomplete="bday" />
-            <span asp-validation-for="Birthday" class="text-danger small"></span>
+            <span asp-validation-for="Birthday" class="text-danger"></span>
         </div>
     </div>
 
     <div class="mb-3">
         <label asp-for="Password" class="form-label"></label>
         <input asp-for="Password" class="form-control" autocomplete="new-password" />
-        <div class="form-text">At least 10 characters, with upper and lower case letters, a digit and a special character.</div>
-        <span asp-validation-for="Password" class="text-danger small"></span>
+        <partial name="_PasswordRules" model="@nameof(Model.Password)" />
+        <span asp-validation-for="Password" class="text-danger"></span>
     </div>
 
     <div class="mb-4">
         <label asp-for="ConfirmPassword" class="form-label"></label>
         <input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" />
-        <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
+        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
     </div>
 
-    <button type="submit" class="btn btn-primary w-100 py-2">Register</button>
+    <button type="submit" class="btn btn-primary w-100">Create profile</button>
 </form>
 
-<p class="mt-4 text-center text-muted">
-    Already have an account? <a asp-action="Login" class="fw-semibold">Log in</a>
+<p class="mt-4 mb-0 text-muted">
+    Already a customer? <a asp-action="Login">Log in</a>
 </p>
 
 @section Scripts {

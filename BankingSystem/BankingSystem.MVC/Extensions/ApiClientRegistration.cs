@@ -18,6 +18,7 @@ namespace BankingSystem.MVC.Extensions
             where TImplementation : class, TClient =>
             services
                 .AddHttpClient<TClient, TImplementation>(ConfigureClient)
+                .AddHttpMessageHandler<ClientAddressHandler>()
                 .AddHttpMessageHandler<TokenHandler>();
     }
 }

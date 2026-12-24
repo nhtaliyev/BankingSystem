@@ -1,0 +1,15 @@
+@model ConfirmEmailViewModel
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Confirm your email";
+}
+
+<h1 class="mb-1">Confirm your email address</h1>
+<p class="text-muted mb-4">Press the button to finish.</p>
+
+@* A button rather than confirming on page load: mail scanners open links, but they do not submit forms. *@
+<form asp-action="ConfirmEmail" method="post">
+    <input type="hidden" asp-for="UserId" />
+    <input type="hidden" asp-for="Token" />
+    <button type="submit" class="btn btn-primary w-100">Confirm email address</button>
+</form>

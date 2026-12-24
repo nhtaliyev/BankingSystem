@@ -38,6 +38,8 @@ namespace BankingSystem.Data.Configuration
                 .WithMany(u => u.Accounts) 
                 .HasForeignKey(a => a.AppUserId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder.ToTable(tb => tb.HasCheckConstraint("CK_Account_Balance", "\"Balance\" >= 0"));
         }
     }
 }

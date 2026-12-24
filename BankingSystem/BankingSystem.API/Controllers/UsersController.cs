@@ -29,9 +29,9 @@ namespace BankingSystem.API.Controllers
         [ProducesResponseType(typeof(PagedResult<UserGetDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
         public async Task<ActionResult<PagedResult<UserGetDto>>> GetAll(
-            int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+            int page = 1, int pageSize = 20, string? search = null, CancellationToken cancellationToken = default)
         {
-            return Ok(await _userService.GetAllUsersAsync(page, pageSize, cancellationToken));
+            return Ok(await _userService.GetAllUsersAsync(page, pageSize, search, cancellationToken));
         }
 
         [HttpGet("me")]

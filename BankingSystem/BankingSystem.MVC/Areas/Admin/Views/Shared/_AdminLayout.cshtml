@@ -1,125 +1,54 @@
-﻿@{
+@{
     var controller = ViewContext.RouteData.Values["controller"] as string;
-    string Active(string name) => string.Equals(controller, name, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+    string? Current(string name) => string.Equals(controller, name, StringComparison.OrdinalIgnoreCase) ? "page" : null;
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Banking System Admin</title>
-
-    @* Fonts and icon fonts come from public CDNs, exactly as in the template. For production, download them into
-       wwwroot/admin/lib and reference them locally (a bank page should not depend on third-party CDNs). *@
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.10.0/css/all.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.4.1/font/bootstrap-icons.css" rel="stylesheet">
-
-    <link href="~/admin/css/bootstrap.min.css" rel="stylesheet" asp-append-version="true" />
-    <link href="~/admin/css/style.css" rel="stylesheet" asp-append-version="true" />
+    <partial name="_Head" />
+    <title>@ViewData["Title"] - Administration - Banking System</title>
 </head>
-<body>
-    <div class="container-xxl position-relative bg-white d-flex p-0">
+<body class="has-tab-bar">
+    <a class="skip-link" href="#content">Skip to content</a>
 
-        <div id="spinner" class="show bg-white position-fixed translate-middle w-100 vh-100 top-50 start-50 d-flex align-items-center justify-content-center">
-            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
-                <span class="visually-hidden">Loading...</span>
+    <header class="bank-navbar">
+        <div class="container">
+            <a class="bank-brand" asp-area="Admin" asp-controller="Home" asp-action="Index">
+                <img src="~/favicon.svg" alt="" width="32" height="32" />Banking System
+                <span class="area-tag">Admin</span>
+            </a>
+
+            <nav class="main-nav" aria-label="Administration">
+                <a asp-area="Admin" asp-controller="Home" asp-action="Index" aria-current="@Current("Home")">Dashboard</a>
+                <a asp-area="Admin" asp-controller="Customers" asp-action="Index" aria-current="@Current("Customers")">Customers</a>
+                <a asp-area="Admin" asp-controller="Cards" asp-action="Index" aria-current="@Current("Cards")">Cards</a>
+                <a asp-area="Admin" asp-controller="Transactions" asp-action="Index" aria-current="@Current("Transactions")">Transactions</a>
+                <a asp-area="Admin" asp-controller="Audit" asp-action="Index" aria-current="@Current("Audit")">Audit log</a>
+            </nav>
+
+            <div class="nav-actions">
+                <partial name="_UserMenu" />
             </div>
         </div>
+    </header>
 
-        @* ───────────── Sidebar ───────────── *@
-        <div class="sidebar pe-4 pb-3">
-            <nav class="navbar bg-light navbar-light">
-                <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="navbar-brand mx-4 mb-3">
-                    <h3 class="text-primary"><i class="fa fa-university me-2"></i>BANKING</h3>
-                </a>
-                <div class="d-flex align-items-center ms-4 mb-4">
-                    <div class="position-relative">
-                        <img class="rounded-circle" src="~/admin/img/user.jpg" alt="" style="width: 40px; height: 40px;">
-                        <div class="bg-success rounded-circle border border-2 border-white position-absolute end-0 bottom-0 p-1"></div>
-                    </div>
-                    <div class="ms-3">
-                        <h6 class="mb-0">@User.Identity?.Name</h6>
-                        <span>@(User.IsInRole("SuperAdmin") ? "Super administrator" : "Administrator")</span>
-                    </div>
-                </div>
-                <div class="navbar-nav w-100">
-                    <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="nav-item nav-link @Active("Home")"><i class="fa fa-tachometer-alt me-2"></i>Dashboard</a>
-                    <a asp-area="Admin" asp-controller="Customers" asp-action="Index" class="nav-item nav-link @Active("Customers")"><i class="fa fa-users me-2"></i>Customers</a>
-                    <a asp-area="Admin" asp-controller="Cards" asp-action="Index" class="nav-item nav-link @Active("Cards")"><i class="fa fa-credit-card me-2"></i>Cards</a>
-                    <a asp-area="Admin" asp-controller="Transactions" asp-action="Index" class="nav-item nav-link @Active("Transactions")"><i class="fa fa-exchange-alt me-2"></i>Transactions</a>
-                    <hr class="mx-4 my-2">
-                    @* asp-area="" is required: without it the link would stay inside the Admin area. *@
-                    <a asp-area="" asp-controller="Home" asp-action="Index" class="nav-item nav-link"><i class="fa fa-external-link-alt me-2"></i>Customer site</a>
-                </div>
-            </nav>
-        </div>
-
-        @* ───────────── Content ───────────── *@
-        <div class="content">
-            <nav class="navbar navbar-expand bg-light navbar-light sticky-top px-4 py-0">
-                <a asp-area="Admin" asp-controller="Home" asp-action="Index" class="navbar-brand d-flex d-lg-none me-4">
-                    <h2 class="text-primary mb-0"><i class="fa fa-university"></i></h2>
-                </a>
-                <a href="#" class="sidebar-toggler flex-shrink-0">
-                    <i class="fa fa-bars"></i>
-                </a>
-                <div class="navbar-nav align-items-center ms-auto">
-                    <div class="nav-item dropdown">
-                        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
-                            <img class="rounded-circle me-lg-2" src="~/admin/img/user.jpg" alt="" style="width: 40px; height: 40px;">
-                            <span class="d-none d-lg-inline-flex">@User.Identity?.Name</span>
-                        </a>
-                        <div class="dropdown-menu dropdown-menu-end bg-light border-0 rounded-0 rounded-bottom m-0">
-                            @* Logging out is a POST (with the anti-forgery token the form tag helper adds), never a link. *@
-                            <form asp-area="" asp-controller="Auth" asp-action="Logout" method="post">
-                                <button type="submit" class="dropdown-item">Log out</button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-            </nav>
-
-            @if (TempData["SuccessMessage"] is string successMessage)
-            {
-                <div class="container-fluid pt-4 px-4">
-                    <div class="alert alert-success mb-0" role="alert">@successMessage</div>
-                </div>
-            }
-            @if (TempData["ErrorMessage"] is string errorMessage)
-            {
-                <div class="container-fluid pt-4 px-4">
-                    <div class="alert alert-danger mb-0" role="alert">@errorMessage</div>
-                </div>
-            }
-
+    <main id="content" class="page" tabindex="-1">
+        <div class="container">
+            <partial name="_Messages" />
             @RenderBody()
-
-            <div class="container-fluid pt-4 px-4">
-                <div class="bg-light rounded-top p-4">
-                    <div class="row">
-                        <div class="col-12 col-sm-6 text-center text-sm-start">
-                            &copy; Banking System, All Rights Reserved.
-                        </div>
-                        <div class="col-12 col-sm-6 text-center text-sm-end">
-                            @* The template's license (CC BY 4.0) only allows use while this credit stays. Do not remove it
-                               unless you buy the Credit Removal License from htmlcodex.com/credit-removal. *@
-                            Designed By <a href="https://htmlcodex.com">HTML Codex</a>
-                            <br />
-                            Distributed By <a class="border-bottom" href="https://themewagon.com" target="_blank" rel="noopener">ThemeWagon</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
         </div>
+    </main>
 
-        <a href="#" class="btn btn-lg btn-primary btn-lg-square back-to-top"><i class="bi bi-arrow-up"></i></a>
-    </div>
+    <nav class="tab-bar" aria-label="Administration, small screen">
+        <a asp-area="Admin" asp-controller="Home" asp-action="Index" aria-current="@Current("Home")"><i class="bi bi-speedometer2" aria-hidden="true"></i>Dashboard</a>
+        <a asp-area="Admin" asp-controller="Customers" asp-action="Index" aria-current="@Current("Customers")"><i class="bi bi-people" aria-hidden="true"></i>Customers</a>
+        <a asp-area="Admin" asp-controller="Cards" asp-action="Index" aria-current="@Current("Cards")"><i class="bi bi-credit-card" aria-hidden="true"></i>Cards</a>
+        <a asp-area="Admin" asp-controller="Transactions" asp-action="Index" aria-current="@Current("Transactions")"><i class="bi bi-list-ul" aria-hidden="true"></i>Transactions</a>
+        <a asp-area="Admin" asp-controller="Audit" asp-action="Index" aria-current="@Current("Audit")"><i class="bi bi-journal-text" aria-hidden="true"></i>Audit log</a>
+    </nav>
 
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/admin/js/admin.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

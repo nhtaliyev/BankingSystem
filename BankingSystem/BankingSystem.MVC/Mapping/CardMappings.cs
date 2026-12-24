@@ -5,7 +5,7 @@ namespace BankingSystem.MVC.Mapping
 {
     public static class CardMappings
     {
-        public static CardViewModel ToViewModel(this CardResponse card) => new()
+        public static CardViewModel ToViewModel(this CardResponse card, AccountResponse account) => new()
         {
             Id = card.Id,
             AccountId = card.AccountId,
@@ -13,7 +13,9 @@ namespace BankingSystem.MVC.Mapping
             ExpiryDate = card.ExpiryDate,
             Status = card.Status,
             Balance = card.Balance,
-            DailyLimit = card.DailyLimit
+            DailyLimit = card.DailyLimit,
+            Currency = account.Currency,
+            AccountNumber = account.AccountNumber
         };
     }
 }

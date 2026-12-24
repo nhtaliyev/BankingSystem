@@ -3,6 +3,9 @@
 ##
 ## Get latest from `dotnet new gitignore`
 
+# Emails saved by the local development provider (they contain working links)
+dev-emails/
+
 # dotenv files
 .env
 
@@ -485,6 +488,7 @@ appsettings.Development.json
 appsettings.Local.json
 .env
 .env.*
+!.env.example
 bin/
 obj/
 .vs/

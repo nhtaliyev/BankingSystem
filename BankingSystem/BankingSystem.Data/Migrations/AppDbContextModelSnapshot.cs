@@ -74,7 +74,10 @@ namespace BankingSystem.Data.Migrations
 
                     b.HasIndex("AppUserId");
 
-                    b.ToTable("Accounts", (string)null);
+                    b.ToTable("Accounts", t =>
+                        {
+                            t.HasCheckConstraint("CK_Account_Balance", "\"Balance\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.AppUser", b =>
@@ -155,6 +158,52 @@ namespace BankingSystem.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("BankingSystem.Core.Models.AuditEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ActorUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("TargetUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("CreatedTime");
+
+                    b.HasIndex("TargetUserId");
+
+                    b.ToTable("AuditEntries");
+                });
+
             modelBuilder.Entity("BankingSystem.Core.Models.Card", b =>
                 {
                     b.Property<int>("Id")
@@ -218,7 +267,10 @@ namespace BankingSystem.Data.Migrations
                     b.HasIndex("CardNumberHash")
                         .IsUnique();
 
-                    b.ToTable("Cards", (string)null);
+                    b.ToTable("Cards", t =>
+                        {
+                            t.HasCheckConstraint("CK_Card_Balance", "\"Balance\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.Transaction", b =>
@@ -249,6 +301,13 @@ namespace BankingSystem.Data.Migrations
 
                     b.Property<int?>("FromCardId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("InitiatedByUserId")
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -282,7 +341,11 @@ namespace BankingSystem.Data.Migrations
 
                     b.HasIndex("ToCardId");
 
-                    b.ToTable("Transactions", null, t =>
+                    b.HasIndex("InitiatedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.ToTable("Transactions", t =>
                         {
                             t.HasCheckConstraint("CK_Transaction_FromSide", "(\"FromAccountId\" IS NULL OR \"FromCardId\" IS NULL)");
 
@@ -431,6 +494,25 @@ namespace BankingSystem.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BankingSystem.Core.Models.AuditEntry", b =>
+                {
+                    b.HasOne("BankingSystem.Core.Models.AppUser", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BankingSystem.Core.Models.AppUser", "Target")
+                        .WithMany()
+                        .HasForeignKey("TargetUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Target");
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.Card", b =>

@@ -4,39 +4,23 @@
 }
 
 <div class="page-header">
-    <div>
-        <h1>Transactions</h1>
-        <p>Everything that moved in or out of your accounts and cards.</p>
-    </div>
-    <a asp-action="Create" class="btn btn-primary"><i class="bi bi-send me-1"></i>New transfer</a>
+    <h1>Transactions</h1>
 </div>
 
 <div class="bank-panel">
     @if (Model.TotalCount == 0)
     {
         <div class="empty-state">
-            <i class="bi bi-receipt"></i>
-            You have no transactions yet.
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            Your transfers and deposits will show up here.
         </div>
     }
     else
     {
-        <div class="tx-list">
-            @foreach (var transaction in Model.Items)
-            {
-                <a class="tx-item" asp-action="Details" asp-route-id="@transaction.Id">
-                    <span class="tx-icon @transaction.IconCssClass"><i class="bi @transaction.IconName"></i></span>
-                    <span class="tx-body">
-                        <span class="tx-title">@transaction.Title</span>
-                        <span class="tx-sub">@transaction.Subtitle</span>
-                    </span>
-                    <span>
-                        <span class="tx-amount d-block @transaction.AmountCssClass">@transaction.AmountDisplay @transaction.Currency</span>
-                        <span class="d-block text-end"><partial name="_TransactionStatusBadge" model="transaction.Status" /></span>
-                    </span>
-                </a>
-            }
-        </div>
+        @foreach (var transaction in Model.Items)
+        {
+            <partial name="_TransactionRow" model="transaction" />
+        }
         <partial name="_Pager" model="Model" />
     }
 </div>

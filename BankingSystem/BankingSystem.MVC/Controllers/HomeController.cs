@@ -28,13 +28,15 @@ namespace BankingSystem.MVC.Controllers
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 
             var openAccounts = portfolio.Accounts.Where(a => a.Status != AccountStatus.Closed).ToList();
+            var cardMoney = portfolio.Cards.ToLookup(c => c.AccountId);
 
             return View(new HomeViewModel
             {
                 UserName = User.Identity?.Name ?? string.Empty,
+                // Money on a card is separate from its account's balance, so both count.
                 Totals = openAccounts
                     .GroupBy(a => a.Currency)
-                    .Select(g => new CurrencyTotal(g.Key, g.Sum(a => a.Balance)))
+                    .Select(g => new CurrencyTotal(g.Key, g.Sum(a => a.Balance + cardMoney[a.Id].Sum(c => c.Balance))))
                     .OrderBy(t => t.Currency)
                     .ToList(),
                 Accounts = openAccounts
@@ -51,6 +53,23 @@ namespace BankingSystem.MVC.Controllers
                 ActiveCardCount = portfolio.Cards.Count(c => c.Status == CardStatus.Active),
                 RecentTransactions = recent.Items.Select(t => t.ToViewModel(portfolio)).ToList()
             });
+        }
+
+        // Shown for responses that would otherwise be blank, such as an address that does not exist.
+        [AllowAnonymous]
+        [IgnoreAntiforgeryToken]
+        [Route("/Home/Status/{code:int}")]
+        public IActionResult Status(int code)
+        {
+            Response.StatusCode = code;
+
+            return View("ApiError", code == StatusCodes.Status404NotFound
+                ? new ErrorViewModel
+                {
+                    Title = "Page not found",
+                    Message = "The address may be wrong, or the page may have been removed."
+                }
+                : new ErrorViewModel { Message = "Go back, reload the page and try again." });
         }
 
         [AllowAnonymous]
