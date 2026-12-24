@@ -41,7 +41,7 @@ namespace BankingSystem.API.Middlewares
                 }
 
                 var detail = ex.StatusCode >= 500 ? "A server error occurred. Please try again later." : ex.Message;
-                await WriteProblemAsync(context, ex.StatusCode, detail);
+                await WriteProblemAsync(context, ex.StatusCode, detail, ex.Code);
             }
             catch (DbUpdateConcurrencyException) when (!context.Response.HasStarted)
             {
@@ -57,7 +57,7 @@ namespace BankingSystem.API.Middlewares
             }
         }
 
-        private static Task WriteProblemAsync(HttpContext context, int statusCode, string detail)
+        private static Task WriteProblemAsync(HttpContext context, int statusCode, string detail, string? code = null)
         {
             var problem = new ProblemDetails
             {
@@ -68,6 +68,8 @@ namespace BankingSystem.API.Middlewares
             };
 
             problem.Extensions["traceId"] = context.TraceIdentifier;
+            if (code is not null)
+                problem.Extensions["code"] = code;
 
             context.Response.StatusCode = statusCode;
             return context.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json");

@@ -65,8 +65,8 @@ namespace BankingSystem.MVC.Services.ApiClients.Implementations
         public Task UnblockAccountAsync(int accountId, CancellationToken cancellationToken = default) =>
             SendAsync(HttpMethod.Post, $"api/accounts/{accountId}/unblock", cancellationToken: cancellationToken);
 
-        public Task DepositAsync(DepositRequest request, CancellationToken cancellationToken = default) =>
-            SendAsync(HttpMethod.Post, "api/transactions/deposit", request, cancellationToken);
+        public Task DepositAsync(DepositRequest request, Guid idempotencyKey, CancellationToken cancellationToken = default) =>
+            SendAsync(HttpMethod.Post, "api/transactions/deposit", request, cancellationToken, idempotencyKey);
 
         // ───────────── Cards ─────────────
 

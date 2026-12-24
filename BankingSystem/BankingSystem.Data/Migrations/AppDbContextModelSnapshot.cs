@@ -74,7 +74,7 @@ namespace BankingSystem.Data.Migrations
 
                     b.HasIndex("AppUserId");
 
-                    b.ToTable("Accounts", (string)null);
+                    b.ToTable("Accounts");
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.AppUser", b =>
@@ -218,7 +218,7 @@ namespace BankingSystem.Data.Migrations
                     b.HasIndex("CardNumberHash")
                         .IsUnique();
 
-                    b.ToTable("Cards", (string)null);
+                    b.ToTable("Cards");
                 });
 
             modelBuilder.Entity("BankingSystem.Core.Models.Transaction", b =>
@@ -249,6 +249,13 @@ namespace BankingSystem.Data.Migrations
 
                     b.Property<int?>("FromCardId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("InitiatedByUserId")
+                        .HasColumnType("text");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
@@ -282,7 +289,11 @@ namespace BankingSystem.Data.Migrations
 
                     b.HasIndex("ToCardId");
 
-                    b.ToTable("Transactions", null, t =>
+                    b.HasIndex("InitiatedByUserId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
+                    b.ToTable("Transactions", t =>
                         {
                             t.HasCheckConstraint("CK_Transaction_FromSide", "(\"FromAccountId\" IS NULL OR \"FromCardId\" IS NULL)");
 

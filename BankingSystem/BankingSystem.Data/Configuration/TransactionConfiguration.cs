@@ -29,6 +29,13 @@ namespace BankingSystem.Data.Configuration
             builder.Property(t => t.Description)
                 .HasMaxLength(200);
 
+            builder.Property(t => t.IdempotencyKey)
+                .HasMaxLength(64);
+
+            builder.HasIndex(t => new { t.InitiatedByUserId, t.IdempotencyKey })
+                .IsUnique()
+                .HasFilter("\"IdempotencyKey\" IS NOT NULL");
+
             builder.HasOne(t => t.FromCard)
                 .WithMany(c => c.SentTransactions)
                 .HasForeignKey(t => t.FromCardId)

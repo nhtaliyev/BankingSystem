@@ -18,6 +18,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 - [Getting started](#getting-started)
 - [Configuration reference](#configuration-reference)
 - [Using the application](#using-the-application)
+- [Running the tests](#running-the-tests)
 - [API overview](#api-overview)
 - [Security design](#security-design)
 - [Business rules](#business-rules)
@@ -59,6 +60,7 @@ It is built as a **layered .NET 10 solution**: a REST API that owns all banking 
 | Identity | ASP.NET Core Identity, JWT bearer access tokens + rotating refresh tokens |
 | Mapping and validation | AutoMapper, FluentValidation |
 | Logging | Serilog (console and daily rolling files in `logs/`) |
+| Tests | xUnit, Testcontainers (real PostgreSQL), GitHub Actions on every push |
 | Packaging | Docker and Docker Compose (API + PostgreSQL) |
 
 ## Architecture
@@ -208,6 +210,14 @@ Environment variables use `__` instead of `:` (for example `CardEncryption__Hash
 
 Generated card numbers start with `9999` and pass the Luhn check, so they can never collide with real cards.
 
+## Running the tests
+
+```bash
+dotnet test --solution BankingSystem.slnx
+```
+
+The tests run the real services against a real PostgreSQL database, because the balance protection depends on it. With Docker running, a temporary database is started automatically. To use your own server instead, set `BANK_TESTS_DB` to its connection string; the tests create a separate database there and drop it afterwards.
+
 ## API overview
 
 Interactive documentation: Swagger UI at `/swagger` (Development environment). Click **Authorize** and paste the `accessToken` returned by `POST /api/auth/login`.
@@ -219,6 +229,8 @@ Interactive documentation: Swagger UI at `/swagger` (Development environment). C
 | **Accounts** `/api/accounts` | `POST` · `GET my` · `GET {id}` · `GET user/{userId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/block` · `unblock` (admin) |
 | **Cards** `/api/cards` | `POST` · `GET {id}` · `GET account/{accountId}` · `POST {id}/freeze` · `unfreeze` · `close` · `POST {id}/reveal` · `GET` all (admin, paged, `?status=`) · `PUT {id}` daily limit (admin) · `POST {id}/block` · `unblock` (admin) |
 | **Transactions** `/api/transactions` | `POST transfer` · `GET` mine (paged, `?page=&pageSize=`) · `GET {id}` · `GET all` (admin, paged, `?type=&status=`) · `POST deposit` (admin) |
+
+`POST transfer` and `POST deposit` accept an optional `Idempotency-Key` header (up to 64 characters, for example a GUID). Repeating a request with the same key returns the first result and moves no money; using a key again for different details returns 422 with the code `idempotency_key_reused`. Use a new key for every intended payment.
 
 Errors are returned as RFC 7807 problem details (validation failures include a field-to-messages dictionary). Money is always `decimal` with at most two decimal places.
 
@@ -233,6 +245,7 @@ Errors are returned as RFC 7807 problem details (validation failures include a f
 | Paying by card number | Format and Luhn check first; an unknown number returns the same error as any card that cannot receive money, so numbers cannot be probed; limited to 10 transfers per minute per user |
 | Authorization | Role-based. Admin endpoints are protected in the controller **and** again in the service. Users can only see their own accounts, cards and transactions |
 | Money integrity | PostgreSQL row versions (optimistic concurrency) protect balances; a conflicting change returns 409 instead of silently overwriting |
+| Repeated requests | Every opened transfer or deposit form carries its own idempotency key, stored with the transaction under a unique index. A double click or a retry after a lost reply moves the money once |
 | Web hardening | Anti-forgery tokens required on every POST, state changes are never GET, local-only return URLs, no-store caching for authenticated pages |
 | Abuse protection | Global, login and sensitive-action rate limits |
 | Secrets | None in the repository; user secrets locally, `.env` and environment variables in Docker |
@@ -263,6 +276,7 @@ BankingSystem/
 │  ├─ Services/ApiClients/    typed HTTP clients, token handler, error mapping
 │  ├─ ViewModels/, Views/     page models and Razor views
 │  └─ wwwroot/                styles and scripts
+├─ BankingSystem.Tests/       automated tests
 ├─ docker-compose.yml         API + PostgreSQL
 ├─ Dockerfile                 API image
 └─ .env.example               template for local secrets
@@ -271,10 +285,8 @@ BankingSystem/
 ## Known limitations and roadmap
 
 - **No e-mail delivery yet.** Password reset and e-mail confirmation tokens are generated but never sent.
-- **No automated tests yet.** The transaction rules (limits, currency, concurrency) are the first candidates.
 - Money can only enter the bank through an administrator deposit (there is no external payment provider).
 - Admin actions are recorded in logs, not in an audit table, and an administrator cannot yet reactivate a user or remove a role.
-- Transfers have no idempotency key, so a retried network request could be sent twice.
 - Behind the website, the API's per-address rate limits see the website's address; forward the client address before deploying publicly.
 - Icons and fonts load from public CDNs; self-host them for production.
 
