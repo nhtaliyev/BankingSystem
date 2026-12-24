@@ -12,6 +12,10 @@ public class CardViewModel
     public decimal Balance { get; set; }
     public decimal DailyLimit { get; set; }
 
+    // A card has no currency of its own: it comes from the card's account.
+    public Currency? Currency { get; set; }
+    public string? AccountNumber { get; set; }
+
     public string? RevealedNumber { get; set; }
 
     public string MaskedNumber => $"•••• •••• •••• {CardNumberLast4}";

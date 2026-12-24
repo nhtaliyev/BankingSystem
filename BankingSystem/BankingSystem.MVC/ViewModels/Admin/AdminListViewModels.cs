@@ -93,6 +93,7 @@ namespace BankingSystem.MVC.ViewModels.Admin
         public int CustomerCount { get; set; }
         public int CardCount { get; set; }
         public int TransactionCount { get; set; }
+        public int BlockedCardCount { get; set; }
         public List<TransactionListItemViewModel> RecentTransactions { get; set; } = [];
     }
 }

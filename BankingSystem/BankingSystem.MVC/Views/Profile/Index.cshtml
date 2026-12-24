@@ -1,44 +1,41 @@
-﻿@model BankingSystem.MVC.ViewModels.Profile.ProfilePageViewModel
+@model BankingSystem.MVC.ViewModels.Profile.ProfilePageViewModel
 @{
     ViewData["Title"] = "Profile";
 }
 
 <div class="page-header">
-    <div>
-        <h1>Profile</h1>
-        <p>Your personal details and your password.</p>
-    </div>
+    <h1>Profile</h1>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-6">
         <div class="bank-panel h-100">
-            <div class="panel-title">Personal details</div>
+            <h2 class="panel-title">Personal details</h2>
 
             <form asp-action="UpdateProfile" method="post">
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
                 <div class="mb-3">
-                    <label class="form-label">Email</label>
-                    <input class="form-control" value="@Model.Email" disabled />
+                    <label class="form-label" for="profile-email">Email</label>
+                    <input id="profile-email" class="form-control" value="@Model.Email" disabled />
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Birthday</label>
-                    <input class="form-control" value="@Model.BirthdayDisplay" disabled />
-                    <div class="form-text">Email and birthday can only be changed by contacting the bank.</div>
+                    <label class="form-label" for="profile-birthday">Birthday</label>
+                    <input id="profile-birthday" class="form-control" value="@Model.BirthdayDisplay" disabled />
+                    <div class="form-text">Email and birthday can only be changed by the bank.</div>
                 </div>
 
                 <div class="mb-3">
                     <label asp-for="FullName" class="form-label"></label>
                     <input asp-for="FullName" class="form-control" autocomplete="name" />
-                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                    <span asp-validation-for="FullName" class="text-danger"></span>
                 </div>
 
                 <div class="mb-4">
                     <label asp-for="PhoneNumber" class="form-label"></label>
                     <input asp-for="PhoneNumber" class="form-control" type="tel" autocomplete="tel" />
-                    <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                    <span asp-validation-for="PhoneNumber" class="text-danger"></span>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Save changes</button>
@@ -48,30 +45,30 @@
 
     <div class="col-lg-6">
         <div class="bank-panel h-100">
-            <div class="panel-title">Change password</div>
+            <h2 class="panel-title">Change password</h2>
 
             <form asp-action="ChangePassword" method="post">
                 <div class="mb-3">
                     <label asp-for="CurrentPassword" class="form-label"></label>
                     <input asp-for="CurrentPassword" class="form-control" autocomplete="current-password" />
-                    <span asp-validation-for="CurrentPassword" class="text-danger small"></span>
+                    <span asp-validation-for="CurrentPassword" class="text-danger"></span>
                 </div>
 
                 <div class="mb-3">
                     <label asp-for="NewPassword" class="form-label"></label>
                     <input asp-for="NewPassword" class="form-control" autocomplete="new-password" />
-                    <div class="form-text">At least 10 characters, with upper and lower case letters, a digit and a special character.</div>
-                    <span asp-validation-for="NewPassword" class="text-danger small"></span>
+                    <partial name="_PasswordRules" model="@nameof(Model.NewPassword)" />
+                    <span asp-validation-for="NewPassword" class="text-danger"></span>
                 </div>
 
                 <div class="mb-4">
                     <label asp-for="ConfirmNewPassword" class="form-label"></label>
                     <input asp-for="ConfirmNewPassword" class="form-control" autocomplete="new-password" />
-                    <span asp-validation-for="ConfirmNewPassword" class="text-danger small"></span>
+                    <span asp-validation-for="ConfirmNewPassword" class="text-danger"></span>
                 </div>
 
                 <button type="submit" class="btn btn-primary">Change password</button>
-                <div class="form-text mt-2">You will be logged out and asked to log in again.</div>
+                <div class="form-text mt-2">You will be logged out and need to log in with the new password.</div>
             </form>
         </div>
     </div>

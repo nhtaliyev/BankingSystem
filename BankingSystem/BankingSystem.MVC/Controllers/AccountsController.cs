@@ -1,4 +1,4 @@
-﻿using BankingSystem.MVC.Mapping;
+using BankingSystem.MVC.Mapping;
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.ApiClients.Models;
 using BankingSystem.MVC.Services.Http;
@@ -33,7 +33,7 @@ public class AccountsController : Controller
         var cards = await _cardsApi.GetByAccountAsync(id, cancellationToken);
 
         var model = ToViewModel(account);
-        model.Cards = cards.Select(card => card.ToViewModel()).ToList();
+        model.Cards = cards.Select(card => card.ToViewModel(account)).ToList();
 
         return View(model);
     }

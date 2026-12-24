@@ -1,0 +1,15 @@
+@model BankingSystem.MVC.ViewModels.Accounts.AccountViewModel
+@* An account drawn as a banknote. Only an account that needs attention shows its status. *@
+<a class="note @(Model.Status == AccountStatus.Active ? Model.Currency.InkClass() : "note--idle")"
+   asp-area="" asp-controller="Accounts" asp-action="Details" asp-route-id="@Model.Id">
+    @Guilloche.Rosette($"account-{Model.Id}", Model.Id)
+    <span class="note__top">
+        @Model.Currency account
+        @if (Model.Status != AccountStatus.Active)
+        {
+            <partial name="_AccountStatusBadge" model="Model.Status" />
+        }
+    </span>
+    <span class="note__number">@Model.AccountNumber</span>
+    <span class="money">@Model.Balance.ToString("N2") <small>@Model.Currency</small></span>
+</a>

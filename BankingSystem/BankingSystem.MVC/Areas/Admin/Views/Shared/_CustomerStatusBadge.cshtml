@@ -1,0 +1,3 @@
+@model bool
+@* Model: is the customer deactivated? *@
+<span class="status @(Model ? "status--bad" : "status--ok")">@(Model ? "Deactivated" : "Active")</span>

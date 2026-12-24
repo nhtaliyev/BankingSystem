@@ -1,4 +1,4 @@
-﻿using BankingSystem.MVC.Mapping;
+using BankingSystem.MVC.Mapping;
 using BankingSystem.MVC.PaginatedLists;
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.ApiClients.Models;
@@ -6,7 +6,6 @@ using BankingSystem.MVC.Services.Http;
 using BankingSystem.MVC.Services.Portfolio;
 using BankingSystem.MVC.ViewModels.Transactions;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace BankingSystem.MVC.Controllers
 {
@@ -21,7 +20,7 @@ namespace BankingSystem.MVC.Controllers
             _portfolioProvider = portfolioProvider;
         }
 
-        private const int PageSize = 5;
+        private const int PageSize = 10;
 
         [HttpGet]
         public async Task<IActionResult> Index(int page = 1, CancellationToken cancellationToken = default)
@@ -44,13 +43,20 @@ namespace BankingSystem.MVC.Controllers
             return View(transaction.ToViewModel(portfolio));
         }
 
+        // "from" preselects the source ("A:12" or "C:7"), for the Send money buttons on an account or card page.
+        // A value that is not one of the customer's usable accounts or cards selects nothing.
         [HttpGet]
-        public async Task<IActionResult> Create(CancellationToken cancellationToken)
+        public async Task<IActionResult> Create(string? from, CancellationToken cancellationToken)
         {
             var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
 
             var model = new TransferViewModel();
             PopulateOptions(model, portfolio);
+
+            // The query value is also in ModelState, which the form would show in preference to the model.
+            ModelState.Clear();
+            model.From = model.Endpoints.FirstOrDefault(e => e.Value == from)?.Value;
+
             return View(model);
         }
 
@@ -126,24 +132,19 @@ namespace BankingSystem.MVC.Controllers
         {
             var now = DateTime.UtcNow;
 
-            model.Sources = portfolio.UsableAccounts()
-                .Select(a => new SelectListItem(
-                    $"{portfolio.AccountLabel(a)} - {a.Balance:N2}",
-                    new TransferEndpoint(EndpointKind.Account, a.Id).ToValue()))
-                .Concat(portfolio.UsableCards(now)
-                    .Select(c => new SelectListItem(
-                        $"{portfolio.CardLabel(c)} - {c.Balance:N2}",
-                        new TransferEndpoint(EndpointKind.Card, c.Id).ToValue())))
-                .ToList();
-
-            model.Destinations = portfolio.UsableAccounts()
-                .Select(a => new SelectListItem(
+            model.Endpoints = portfolio.UsableAccounts()
+                .Select(a => new TransferEndpointOption(
+                    new TransferEndpoint(EndpointKind.Account, a.Id).ToValue(),
                     portfolio.AccountLabel(a),
-                    new TransferEndpoint(EndpointKind.Account, a.Id).ToValue()))
+                    a.Currency,
+                    a.Balance))
                 .Concat(portfolio.UsableCards(now)
-                    .Select(c => new SelectListItem(
-                        portfolio.CardLabel(c),
-                        new TransferEndpoint(EndpointKind.Card, c.Id).ToValue())))
+                    .Select(c =>
+                    {
+                        var endpoint = new TransferEndpoint(EndpointKind.Card, c.Id);
+                        return new TransferEndpointOption(
+                            endpoint.ToValue(), portfolio.CardLabel(c), portfolio.CurrencyOf(endpoint)!.Value, c.Balance);
+                    }))
                 .ToList();
         }
     }

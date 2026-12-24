@@ -1,225 +1,182 @@
-﻿@model UserDetailsViewModel
+@model UserDetailsViewModel
 @{
     ViewData["Title"] = Model.FullName;
 }
 
-<div class="container-fluid pt-4 px-4">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-0">
-            <li class="breadcrumb-item"><a asp-action="Index">Customers</a></li>
-            <li class="breadcrumb-item active" aria-current="page">@Model.FullName</li>
-        </ol>
-    </nav>
-</div>
+<nav aria-label="Breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Customers</a></li>
+        <li class="breadcrumb-item active text-break" aria-current="page">@Model.FullName</li>
+    </ol>
+</nav>
 
 @* ───────────── Profile and customer-level actions ───────────── *@
-<div class="container-fluid pt-4 px-4">
-    <div class="bg-light rounded p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-start mb-4">
-            <h6 class="mb-0">@Model.FullName</h6>
-            @if (Model.IsDeactivated)
-            {
-                <span class="badge bg-danger">Deactivated</span>
-            }
-            else
-            {
-                <span class="badge bg-success">Active</span>
-            }
-        </div>
+<div class="bank-panel mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="mb-0 text-break">@Model.FullName</h1>
+        <partial name="_CustomerStatusBadge" model="Model.IsDeactivated" />
+    </div>
 
-        @if (Model.IsDeactivated)
-        {
-            <div class="alert alert-warning py-2">This account is deactivated: the customer cannot log in until it is reactivated.</div>
-        }
+    @if (Model.IsDeactivated)
+    {
+        <div class="alert alert-warning">This customer can't log in until you reactivate them.</div>
+    }
 
-        <dl class="row mb-4">
-            <dt class="col-sm-3">Email</dt>
-            <dd class="col-sm-9">@Model.Email</dd>
-            <dt class="col-sm-3">Phone</dt>
-            <dd class="col-sm-9">@Model.PhoneNumber</dd>
-            <dt class="col-sm-3">Birthday</dt>
-            <dd class="col-sm-9">@Model.BirthdayDisplay</dd>
-            <dt class="col-sm-3">Roles</dt>
-            <dd class="col-sm-9">
+    <dl class="detail-list mb-4">
+        <div><dt>Email</dt><dd>@Model.Email</dd></div>
+        <div><dt>Phone</dt><dd>@Model.PhoneNumber</dd></div>
+        <div><dt>Birthday</dt><dd>@Model.BirthdayDisplay</dd></div>
+        <div>
+            <dt>Roles</dt>
+            <dd>
                 @foreach (var role in Model.Roles)
                 {
-                    <span class="badge @(role == "SuperAdmin" ? "bg-dark" : "bg-secondary") me-1">@role</span>
+                    <span class="status @(role is "Admin" or "SuperAdmin" ? "status--info" : "") ms-1">@role</span>
                 }
             </dd>
-        </dl>
-
-        <div class="d-flex flex-wrap gap-3 align-items-center">
-            @if (Model.CanDeactivate)
-            {
-                <form asp-area="Admin" asp-controller="Customers" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
-                      onsubmit="return confirm('Deactivate this account? They will be locked out and signed out everywhere.');">
-                    <partial name="_ReturnUrl" />
-                    <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate account</button>
-                </form>
-            }
-
-            @if (Model.CanReactivate)
-            {
-                <form asp-area="Admin" asp-controller="Customers" asp-action="Reactivate" asp-route-id="@Model.Id" method="post">
-                    <partial name="_ReturnUrl" />
-                    <button type="submit" class="btn btn-outline-success btn-sm">Reactivate account</button>
-                </form>
-            }
-
-            @if (Model.CanGrantAdmin)
-            {
-                <form asp-area="Admin" asp-controller="Customers" asp-action="MakeAdmin" asp-route-id="@Model.Id" method="post"
-                      onsubmit="return confirm('Make this user an administrator?');">
-                    <partial name="_ReturnUrl" />
-                    <button type="submit" class="btn btn-outline-primary btn-sm">Make administrator</button>
-                </form>
-            }
-
-            @if (Model.CanRevokeAdmin)
-            {
-                <form asp-area="Admin" asp-controller="Customers" asp-action="RemoveAdmin" asp-route-id="@Model.Id" method="post"
-                      onsubmit="return confirm('Remove the Admin role from this user?');">
-                    <partial name="_ReturnUrl" />
-                    <button type="submit" class="btn btn-outline-warning btn-sm">Remove administrator role</button>
-                </form>
-            }
         </div>
+    </dl>
 
-        @if (Model.IsSelf)
+    <div class="d-flex flex-wrap gap-2">
+        @if (Model.CanReactivate)
         {
-            <div class="text-muted small mt-3">This is your own account: you cannot deactivate it or change its roles.</div>
+            <form asp-area="Admin" asp-controller="Customers" asp-action="Reactivate" asp-route-id="@Model.Id" method="post">
+                <partial name="_ReturnUrl" />
+                <button type="submit" class="btn btn-primary">Reactivate customer</button>
+            </form>
         }
-        else if (Model.IsSuperAdmin)
+        @if (Model.CanGrantAdmin)
         {
-            <div class="text-muted small mt-3">A SuperAdmin account cannot be changed from the application.</div>
+            <form asp-area="Admin" asp-controller="Customers" asp-action="MakeAdmin" asp-route-id="@Model.Id" method="post"
+                  data-confirm="Make @Model.FullName an administrator? They will be able to manage every customer, account and card."
+                  data-confirm-label="Make administrator">
+                <partial name="_ReturnUrl" />
+                <button type="submit" class="btn btn-light">Make administrator</button>
+            </form>
         }
-        else if (Model.IsAdmin && !Model.ViewerIsSuperAdmin)
+        @if (Model.CanRevokeAdmin)
         {
-            <div class="text-muted small mt-3">Only a SuperAdmin can change another administrator.</div>
+            <form asp-area="Admin" asp-controller="Customers" asp-action="RemoveAdmin" asp-route-id="@Model.Id" method="post"
+                  data-confirm="Remove the administrator role from @Model.FullName?"
+                  data-confirm-label="Remove role" data-confirm-danger>
+                <partial name="_ReturnUrl" />
+                <button type="submit" class="btn btn-light">Remove administrator role</button>
+            </form>
+        }
+        @if (Model.CanDeactivate)
+        {
+            <form asp-area="Admin" asp-controller="Customers" asp-action="Deactivate" asp-route-id="@Model.Id" method="post"
+                  data-confirm="Deactivate @Model.FullName? They will be logged out everywhere and can't log in again until you reactivate them."
+                  data-confirm-label="Deactivate customer" data-confirm-danger>
+                <partial name="_ReturnUrl" />
+                <button type="submit" class="btn btn-outline-danger">Deactivate customer</button>
+            </form>
         }
     </div>
+
+    @if (Model.IsSelf)
+    {
+        <p class="text-muted mb-0">This is your own profile, so you can't deactivate it or change its roles.</p>
+    }
+    else if (Model.IsSuperAdmin)
+    {
+        <p class="text-muted mb-0">A SuperAdmin can't be changed from the application.</p>
+    }
+    else if (Model.IsAdmin && !Model.ViewerIsSuperAdmin)
+    {
+        <p class="text-muted mb-0">Only a SuperAdmin can change another administrator.</p>
+    }
 </div>
 
 @* ───────────── Accounts and cards ───────────── *@
-<div class="container-fluid pt-4 px-4">
-    <h6 class="mb-3">Accounts</h6>
+<h2 class="mb-3">Accounts</h2>
 
-    @if (Model.Accounts.Count == 0)
-    {
-        <div class="bg-light rounded p-4 text-muted">This customer has no accounts.</div>
-    }
+@if (Model.Accounts.Count == 0)
+{
+    <div class="bank-panel empty-state">This customer has no accounts.</div>
+}
 
-    @foreach (var account in Model.Accounts)
-    {
-        <div class="bg-light rounded p-4 mb-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <div>
-                    <strong>@account.AccountNumber</strong>
-                    <span class="text-muted ms-2">@account.Balance.ToString("N2") @account.Currency</span>
-                </div>
-                <partial name="_AccountStatusBadge" model="account.Status" />
+@foreach (var account in Model.Accounts)
+{
+    <section class="bank-panel" aria-label="@account.Currency account @account.AccountNumber">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+            <div>
+                <div>@account.Currency account @account.AccountNumber</div>
+                <div class="money h2 mt-1 mb-0">@account.Balance.ToString("N2") <small>@account.Currency</small></div>
             </div>
+            <partial name="_AccountStatusBadge" model="account.Status" />
+        </div>
 
-            <div class="d-flex flex-wrap gap-2 align-items-start mb-3">
-                @if (account.CanBlock)
-                {
-                    <form asp-area="Admin" asp-controller="Accounts" asp-action="Block" asp-route-id="@account.Id" method="post"
-                          onsubmit="return confirm('Block this account?');">
-                        <partial name="_ReturnUrl" />
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Block account</button>
-                    </form>
-                }
-                @if (account.CanUnblock)
-                {
-                    <form asp-area="Admin" asp-controller="Accounts" asp-action="Unblock" asp-route-id="@account.Id" method="post">
-                        <partial name="_ReturnUrl" />
-                        <button type="submit" class="btn btn-outline-primary btn-sm">Unblock account</button>
-                    </form>
-                }
-                @if (account.CanDeposit)
-                {
-                    <details>
-                        <summary class="btn btn-outline-secondary btn-sm">Deposit money</summary>
-                        <form asp-area="Admin" asp-controller="Accounts" asp-action="Deposit" asp-route-id="@account.Id" method="post"
-                              class="d-flex flex-wrap gap-2 mt-2"
-                              onsubmit="return confirm('Put this amount into the customer account?');">
-                            <partial name="_ReturnUrl" />
-                            <input name="amount" type="number" step="0.01" min="0.01" max="1000000" class="form-control form-control-sm w-auto"
-                                   placeholder="Amount (@account.Currency)" required />
-                            <input name="description" maxlength="200" class="form-control form-control-sm w-auto" placeholder="Description" />
-                            <button type="submit" class="btn btn-primary btn-sm">Deposit</button>
-                        </form>
-                    </details>
-                }
-            </div>
-
-            @if (account.Cards.Count == 0)
+        <div class="table-actions mb-3">
+            @if (account.CanDeposit)
             {
-                <div class="text-muted">No cards on this account.</div>
+                <details>
+                    <summary class="btn btn-sm btn-light">Deposit money</summary>
+                    <form asp-area="Admin" asp-controller="Accounts" asp-action="Deposit" asp-route-id="@account.Id" method="post"
+                          class="d-flex flex-wrap gap-2 mt-2"
+                          data-confirm="Deposit this amount into account @account.AccountNumber?" data-confirm-label="Deposit">
+                        <partial name="_ReturnUrl" />
+                        <div class="input-group input-group-sm w-auto">
+                            <input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" max="1000000" class="form-control"
+                                   style="width: 8rem" aria-label="Amount in @account.Currency" placeholder="Amount" required />
+                            <span class="input-group-text">@account.Currency</span>
+                        </div>
+                        <input name="description" maxlength="200" class="form-control form-control-sm w-auto" aria-label="Description" placeholder="Description" />
+                        <button type="submit" class="btn btn-primary btn-sm">Deposit</button>
+                    </form>
+                </details>
             }
-            else
+            @if (account.CanUnblock)
             {
-                <div class="table-responsive">
-                    <table class="table text-start align-middle table-bordered table-hover mb-0">
-                        <thead>
-                            <tr class="text-dark">
-                                <th scope="col">Card</th>
-                                <th scope="col">Expires</th>
-                                <th scope="col" class="text-end">Balance</th>
-                                <th scope="col" class="text-end">Daily limit</th>
-                                <th scope="col">Status</th>
-                                <th scope="col">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var card in account.Cards)
-                            {
-                                <tr>
-                                    <td class="font-monospace">@card.MaskedNumber</td>
-                                    <td>@card.ExpiryDisplay</td>
-                                    <td class="text-end">@card.Balance.ToString("N2")</td>
-                                    <td class="text-end">@card.DailyLimit.ToString("N2")</td>
-                                    <td><partial name="_CardStatusBadge" model="card.Status" /></td>
-                                    <td>
-                                        <div class="d-flex flex-wrap gap-2 align-items-start">
-                                            @if (card.CanBlock)
-                                            {
-                                                <form asp-area="Admin" asp-controller="Cards" asp-action="Block" asp-route-id="@card.Id" method="post"
-                                                      onsubmit="return confirm('Block this card?');">
-                                                    <partial name="_ReturnUrl" />
-                                                    <button type="submit" class="btn btn-outline-danger btn-sm">Block</button>
-                                                </form>
-                                            }
-                                            @if (card.CanUnblock)
-                                            {
-                                                <form asp-area="Admin" asp-controller="Cards" asp-action="Unblock" asp-route-id="@card.Id" method="post">
-                                                    <partial name="_ReturnUrl" />
-                                                    <button type="submit" class="btn btn-outline-primary btn-sm">Unblock</button>
-                                                </form>
-                                            }
-                                            @if (card.CanSetLimit)
-                                            {
-                                                <details>
-                                                    <summary class="btn btn-outline-secondary btn-sm">Set limit</summary>
-                                                    <form asp-area="Admin" asp-controller="Cards" asp-action="SetLimit" asp-route-id="@card.Id" method="post"
-                                                          class="d-flex gap-2 mt-2">
-                                                        <partial name="_ReturnUrl" />
-                                                        <input type="hidden" name="rowVersion" value="@card.RowVersion" />
-                                                        <input name="dailyLimit" type="number" step="0.01" min="0.01" max="10000"
-                                                               value="@card.DailyLimit.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
-                                                               class="form-control form-control-sm w-auto" required />
-                                                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                                                    </form>
-                                                </details>
-                                            }
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
+                <form asp-area="Admin" asp-controller="Accounts" asp-action="Unblock" asp-route-id="@account.Id" method="post">
+                    <partial name="_ReturnUrl" />
+                    <button type="submit" class="btn btn-primary btn-sm">Unblock account</button>
+                </form>
+            }
+            @if (account.CanBlock)
+            {
+                <form asp-area="Admin" asp-controller="Accounts" asp-action="Block" asp-route-id="@account.Id" method="post"
+                      data-confirm="Block account @account.AccountNumber? The customer can't use it until it is unblocked."
+                      data-confirm-label="Block account" data-confirm-danger>
+                    <partial name="_ReturnUrl" />
+                    <button type="submit" class="btn btn-outline-danger btn-sm">Block account</button>
+                </form>
             }
         </div>
-    }
-</div>
+
+        @if (account.Cards.Count == 0)
+        {
+            <p class="text-muted mb-0">No cards on this account.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle table--stack">
+                    <thead>
+                        <tr>
+                            <th scope="col">Card</th>
+                            <th scope="col">Expires</th>
+                            <th scope="col" class="text-end">Balance</th>
+                            <th scope="col" class="text-end">Daily limit</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var card in account.Cards)
+                        {
+                            <tr>
+                                <td data-label="Card" class="text-nowrap">•••• @card.CardNumberLast4</td>
+                                <td data-label="Expires">@card.ExpiryDisplay</td>
+                                <td data-label="Balance" class="text-end text-nowrap">@card.Balance.ToString("N2") @account.Currency</td>
+                                <td data-label="Daily limit" class="text-end text-nowrap">@card.DailyLimit.ToString("N2") @account.Currency</td>
+                                <td data-label="Status"><partial name="_CardStatusBadge" model="card.Status" /></td>
+                                <td data-label="Actions"><partial name="_CardActions" model="AdminCardActions.From(card)" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+}

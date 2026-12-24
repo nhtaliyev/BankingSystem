@@ -2,6 +2,8 @@
 using BankingSystem.MVC.Services.ApiClients.Interfaces;
 using BankingSystem.MVC.Services.ApiClients.Models;
 using BankingSystem.MVC.Services.Http;
+using BankingSystem.MVC.Services.Portfolio;
+using BankingSystem.MVC.ViewModels.Cards;
 using Microsoft.AspNetCore.Mvc;
 using System.Net;
 
@@ -10,17 +12,40 @@ namespace BankingSystem.MVC.Controllers;
 public class CardsController : Controller
 {
     private readonly ICardsApi _cardsApi;
+    private readonly IAccountsApi _accountsApi;
+    private readonly IPortfolioProvider _portfolioProvider;
 
-    public CardsController(ICardsApi cardsApi)
+    public CardsController(ICardsApi cardsApi, IAccountsApi accountsApi, IPortfolioProvider portfolioProvider)
     {
         _cardsApi = cardsApi;
+        _accountsApi = accountsApi;
+        _portfolioProvider = portfolioProvider;
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    {
+        var portfolio = await _portfolioProvider.LoadAsync(cancellationToken);
+
+        return View(new CardsPageViewModel
+        {
+            Accounts = portfolio.Accounts
+                .Select(account => new AccountCardsViewModel(
+                    account.Id,
+                    account.AccountNumber,
+                    account.Currency,
+                    portfolio.Cards
+                        .Where(card => card.AccountId == account.Id)
+                        .Select(card => card.ToViewModel(account))
+                        .ToList()))
+                .ToList()
+        });
     }
 
     [HttpGet]
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
     {
-        var card = await _cardsApi.GetByIdAsync(id, cancellationToken);
-        return View(card.ToViewModel());
+        return View(await LoadCardAsync(id, cancellationToken));
     }
 
     [HttpPost]
@@ -55,13 +80,12 @@ public class CardsController : Controller
     [HttpPost]
     public async Task<IActionResult> Reveal(int id, CancellationToken cancellationToken)
     {
-        var card = await _cardsApi.GetByIdAsync(id, cancellationToken);
+        var model = await LoadCardAsync(id, cancellationToken);
 
         try
         {
             var revealed = await _cardsApi.RevealAsync(id, cancellationToken);
 
-            var model = card.ToViewModel();
             model.RevealedNumber = FormatCardNumber(revealed.CardNumber);
 
             Response.Headers.CacheControl = "no-store";
@@ -82,6 +106,13 @@ public class CardsController : Controller
     }
 
     // ───────────────────────────── Helpers ─────────────────────────────
+
+    private async Task<CardViewModel> LoadCardAsync(int id, CancellationToken cancellationToken)
+    {
+        var card = await _cardsApi.GetByIdAsync(id, cancellationToken);
+        var account = await _accountsApi.GetByIdAsync(card.AccountId, cancellationToken);
+        return card.ToViewModel(account);
+    }
 
     private async Task<IActionResult> ChangeStatusAsync(int id, Func<Task> apiCall, string successMessage)
     {

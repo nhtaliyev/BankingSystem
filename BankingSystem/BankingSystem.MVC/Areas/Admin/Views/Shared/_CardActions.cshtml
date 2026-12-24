@@ -1,0 +1,35 @@
+@model AdminCardActions
+@* The buttons an administrator has for one card. Used by the card list and by the customer page. *@
+<div class="table-actions">
+    @if (Model.CanSetLimit)
+    {
+        <details>
+            <summary class="btn btn-sm btn-light">Set limit</summary>
+            <form asp-area="Admin" asp-controller="Cards" asp-action="SetLimit" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-2">
+                <partial name="_ReturnUrl" />
+                <input type="hidden" name="rowVersion" value="@Model.RowVersion" />
+                <input name="dailyLimit" type="number" inputmode="decimal" step="0.01" min="0.01" max="10000"
+                       value="@Model.DailyLimit.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                       aria-label="Daily limit for the card ending in @Model.CardNumberLast4"
+                       class="form-control form-control-sm" style="width: 7.5rem" required />
+                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+            </form>
+        </details>
+    }
+    @if (Model.CanBlock)
+    {
+        <form asp-area="Admin" asp-controller="Cards" asp-action="Block" asp-route-id="@Model.Id" method="post"
+              data-confirm="Block the card ending in @Model.CardNumberLast4? The customer can't use it until it is unblocked."
+              data-confirm-label="Block card" data-confirm-danger>
+            <partial name="_ReturnUrl" />
+            <button type="submit" class="btn btn-sm btn-outline-danger">Block</button>
+        </form>
+    }
+    @if (Model.CanUnblock)
+    {
+        <form asp-area="Admin" asp-controller="Cards" asp-action="Unblock" asp-route-id="@Model.Id" method="post">
+            <partial name="_ReturnUrl" />
+            <button type="submit" class="btn btn-sm btn-primary">Unblock</button>
+        </form>
+    }
+</div>

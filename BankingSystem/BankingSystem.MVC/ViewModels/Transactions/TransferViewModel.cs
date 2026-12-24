@@ -1,7 +1,8 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using BankingSystem.MVC.Enums;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
-using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace BankingSystem.MVC.ViewModels.Transactions
 {
@@ -10,6 +11,12 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         Own,
         CardNumber,
         AccountNumber
+    }
+
+    // An account or card the customer can send from or to. The form's script reads the currency and the balance.
+    public record TransferEndpointOption(string Value, string Label, Currency Currency, decimal Balance)
+    {
+        public string BalanceValue => Balance.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
     public class TransferViewModel : IValidatableObject
@@ -37,10 +44,7 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         public string? Description { get; set; }
 
         [BindNever, ValidateNever]
-        public List<SelectListItem> Sources { get; set; } = [];
-
-        [BindNever, ValidateNever]
-        public List<SelectListItem> Destinations { get; set; } = [];
+        public List<TransferEndpointOption> Endpoints { get; set; } = [];
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {

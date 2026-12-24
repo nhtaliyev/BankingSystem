@@ -27,14 +27,13 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         public string AmountDisplay => Direction switch
         {
             TransactionDirection.Incoming => $"+{Amount:N2}",
-            TransactionDirection.Outgoing => $"-{Amount:N2}",
+            TransactionDirection.Outgoing => $"\u2212{Amount:N2}",
             _ => Amount.ToString("N2")
         };
 
         public string AmountCssClass => Direction switch
         {
             TransactionDirection.Incoming => "text-success",
-            TransactionDirection.Outgoing => "text-danger",
             _ => string.Empty
         };
 
@@ -42,14 +41,14 @@ namespace BankingSystem.MVC.ViewModels.Transactions
             ? "Deposit"
             : Direction switch
             {
-                TransactionDirection.Outgoing => $"To {ToLabel}",
-                TransactionDirection.Incoming => $"From {FromLabel}",
+                TransactionDirection.Outgoing => $"To {InSentence(ToLabel)}",
+                TransactionDirection.Incoming => $"From {InSentence(FromLabel)}",
                 _ => "Between your own accounts"
             };
 
-        public string Subtitle => string.IsNullOrWhiteSpace(Description)
-            ? CreatedAtDisplay
-            : $"{Description} - {CreatedAtDisplay}";
+        // "Another customer's account" -> "another customer's account", for use after "To" or "From".
+        private static string InSentence(string label) =>
+            label.Length == 0 ? label : char.ToLowerInvariant(label[0]) + label[1..];
 
         public string IconName => Direction switch
         {
@@ -61,8 +60,7 @@ namespace BankingSystem.MVC.ViewModels.Transactions
         public string IconCssClass => Direction switch
         {
             TransactionDirection.Incoming => "tx-icon--in",
-            TransactionDirection.Outgoing => "tx-icon--out",
-            _ => "tx-icon--internal"
+            _ => string.Empty
         };
     }
 }

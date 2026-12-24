@@ -9,15 +9,15 @@
             var connect = isDevelopment ? "connect-src 'self' ws://localhost:* wss://localhost:*; " : "connect-src 'self'; ";
 
             // What is allowed to load:
-            //  - scripts: our own files, plus inline <script> and onsubmit/onchange handlers (see the note in the README:
-            //    the views use a few of them, moving them to files + nonces is the next step to drop 'unsafe-inline');
-            //  - styles and fonts: ours plus the public CDNs the layouts use (Bootstrap Icons, Font Awesome, Google Fonts);
+            //  - scripts: our own files, plus inline <script>. The views no longer need inline scripts (their behaviour is in wwwroot/js),
+            //    so 'unsafe-inline' can go once no page adds one;
+            //  - styles and fonts: only our own files (inline styles are still allowed);
             //  - never: plugins, other sites framing us, forms posting elsewhere, a changed <base>.
             var csp =
                 "default-src 'self'; " +
                 "script-src 'self' 'unsafe-inline'; " +
-                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
-                "font-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
+                "style-src 'self' 'unsafe-inline'; " +
+                "font-src 'self'; " +
                 "img-src 'self' data:; " +
                 connect +
                 "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";

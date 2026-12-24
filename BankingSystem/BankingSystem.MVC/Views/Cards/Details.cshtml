@@ -1,13 +1,12 @@
 @model BankingSystem.MVC.ViewModels.Cards.CardViewModel
 @{
-    ViewData["Title"] = "Card";
+    ViewData["Title"] = $"Card ending in {Model.CardNumberLast4}";
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb small">
-        <li class="breadcrumb-item"><a asp-controller="Accounts" asp-action="Index">My accounts</a></li>
-        <li class="breadcrumb-item"><a asp-controller="Accounts" asp-action="Details" asp-route-id="@Model.AccountId">Account</a></li>
-        <li class="breadcrumb-item active" aria-current="page">Card @Model.CardNumberLast4</li>
+<nav aria-label="Breadcrumb">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a asp-action="Index">Cards</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Card ending in @Model.CardNumberLast4</li>
     </ol>
 </nav>
 
@@ -17,62 +16,60 @@
 
         @if (Model.RevealedNumber is not null)
         {
-            <div class="alert alert-warning border-0 shadow-sm mt-3 mb-0 small">
-                <i class="bi bi-eye me-1"></i>This number will be hidden again in 30 seconds.
+            <div class="alert alert-warning mt-3 mb-0" role="status">
+                Hidden again in <span data-countdown="30" data-then="@Url.Action("Details", "Cards", new { id = Model.Id })">30</span> seconds.
             </div>
         }
     </div>
 
     <div class="col-lg-7">
         <div class="bank-panel">
-            <div class="panel-title">Card details</div>
+            <h1 class="panel-title">Card ending in @Model.CardNumberLast4</h1>
             <dl class="detail-list">
                 <div><dt>Status</dt><dd><partial name="_CardStatusBadge" model="Model.Status" /></dd></div>
+                <div><dt>Balance</dt><dd>@Model.Balance.ToString("N2") @Model.Currency</dd></div>
+                <div><dt>Daily limit, set by the bank</dt><dd>@Model.DailyLimit.ToString("N2") @Model.Currency</dd></div>
                 <div><dt>Expires</dt><dd>@Model.ExpiryDisplay</dd></div>
-                <div><dt>Card balance</dt><dd>@Model.Balance.ToString("N2")</dd></div>
-                <div><dt>Daily limit <span class="text-muted fw-normal">(set by the bank)</span></dt><dd>@Model.DailyLimit.ToString("N2")</dd></div>
+                <div><dt>Account</dt><dd><a asp-controller="Accounts" asp-action="Details" asp-route-id="@Model.AccountId">@(Model.AccountNumber ?? "Open account")</a></dd></div>
             </dl>
 
+            @if (Model.Status == CardStatus.Blocked)
+            {
+                <div class="alert alert-danger mt-3 mb-0">The bank has blocked this card. Contact the bank to have it unblocked.</div>
+            }
+
             <div class="d-flex flex-wrap gap-2 mt-4">
+                @if (Model.Status == CardStatus.Active)
+                {
+                    <a class="btn btn-primary" asp-controller="Transactions" asp-action="Create" asp-route-from="C:@Model.Id">Send money</a>
+                }
+                @if (Model.CanUnfreeze)
+                {
+                    <form asp-action="Unfreeze" asp-route-id="@Model.Id" method="post">
+                        <button type="submit" class="btn btn-primary">Unfreeze card</button>
+                    </form>
+                }
                 @if (Model.CanReveal && Model.RevealedNumber is null)
                 {
                     <form asp-action="Reveal" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-eye me-1"></i>Show card number</button>
+                        <button type="submit" class="btn btn-light">Show card number</button>
                     </form>
                 }
                 @if (Model.CanFreeze)
                 {
                     <form asp-action="Freeze" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-snow me-1"></i>Freeze card</button>
-                    </form>
-                }
-                @if (Model.CanUnfreeze)
-                {
-                    <form asp-action="Unfreeze" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="btn btn-outline-primary"><i class="bi bi-sun me-1"></i>Unfreeze card</button>
+                        <button type="submit" class="btn btn-light">Freeze card</button>
                     </form>
                 }
                 @if (Model.CanClose)
                 {
                     <form asp-action="Close" asp-route-id="@Model.Id" method="post"
-                          onsubmit="return confirm('Close this card? This cannot be undone.');">
-                        <button type="submit" class="btn btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Close card</button>
+                          data-confirm="Close the card ending in @Model.CardNumberLast4? You can't use it again afterwards."
+                          data-confirm-label="Close card" data-confirm-danger>
+                        <button type="submit" class="btn btn-outline-danger">Close card</button>
                     </form>
                 }
             </div>
         </div>
     </div>
 </div>
-
-@section Scripts {
-    @if (Model.RevealedNumber is not null)
-    {
-        <script>
-            // Go back to the masked page after 30 seconds. replace() swaps this history entry, so the
-            // browser's Back button can't return to (or re-submit) the page that showed the full number.
-            setTimeout(function () {
-                window.location.replace('@Url.Action("Details", "Cards", new { id = Model.Id })');
-            }, 30000);
-        </script>
-    }
-}

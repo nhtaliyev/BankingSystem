@@ -1,42 +1,39 @@
 @model BankingSystem.MVC.ViewModels.Transactions.TransactionViewModel
 @{
-    ViewData["Title"] = $"Transaction {Model.Id}";
+    ViewData["Title"] = $"Receipt {Model.Id}";
 }
 
-<nav aria-label="breadcrumb">
-    <ol class="breadcrumb small">
+<nav aria-label="Breadcrumb">
+    <ol class="breadcrumb">
         <li class="breadcrumb-item"><a asp-action="Index">Transactions</a></li>
         <li class="breadcrumb-item active" aria-current="page">Receipt</li>
     </ol>
 </nav>
 
-<div class="row justify-content-center">
-    <div class="col-lg-7">
-        <div class="bank-panel">
-            <div class="text-center mb-4">
-                <span class="tx-icon @Model.IconCssClass mx-auto mb-3" style="width: 3.6rem; height: 3.6rem; font-size: 1.5rem;">
-                    <i class="bi @Model.IconName"></i>
-                </span>
-                <div class="text-muted">@Model.Type</div>
-                <div class="display-6 fw-bold @Model.AmountCssClass">@Model.AmountDisplay <span class="fs-5">@Model.Currency</span></div>
-                <div class="mt-2"><partial name="_TransactionStatusBadge" model="Model.Status" /></div>
-            </div>
+<div class="narrow">
+    <div class="bank-panel">
+        <p class="bank-brand print-only d-none mb-4">Banking System</p>
+        <div class="receipt__head">
+            <h1 class="h2">@Model.Title</h1>
+            <div class="money money--xl mb-2 @Model.AmountCssClass">@Model.AmountDisplay <small>@Model.Currency</small></div>
+            <partial name="_TransactionStatusBadge" model="Model.Status" />
+        </div>
 
-            <dl class="detail-list">
-                <div><dt>From</dt><dd>@Model.FromLabel</dd></div>
-                <div><dt>To</dt><dd>@Model.ToLabel</dd></div>
-                <div><dt>Date</dt><dd>@Model.CreatedAtDisplay</dd></div>
-                @if (!string.IsNullOrWhiteSpace(Model.Description))
-                {
-                    <div><dt>Description</dt><dd>@Model.Description</dd></div>
-                }
-                <div><dt>Reference</dt><dd>#@Model.Id</dd></div>
-            </dl>
+        <dl class="detail-list">
+            <div><dt>From</dt><dd>@Model.FromLabel</dd></div>
+            <div><dt>To</dt><dd>@Model.ToLabel</dd></div>
+            <div><dt>Date</dt><dd><time datetime="@Model.CreatedAt.ToString("o")" data-local>@Model.CreatedAtDisplay</time></dd></div>
+            @if (!string.IsNullOrWhiteSpace(Model.Description))
+            {
+                <div><dt>Description</dt><dd>@Model.Description</dd></div>
+            }
+            <div><dt>Type</dt><dd>@Model.Type</dd></div>
+            <div><dt>Reference</dt><dd>@Model.Id</dd></div>
+        </dl>
 
-            <div class="d-flex gap-2 mt-4">
-                <a asp-action="Index" class="btn btn-light border">Back to transactions</a>
-                <a asp-action="Create" class="btn btn-primary"><i class="bi bi-send me-1"></i>New transfer</a>
-            </div>
+        <div class="d-flex flex-wrap gap-2 mt-4 no-print">
+            <button type="button" class="btn btn-light" data-print><i class="bi bi-printer me-1" aria-hidden="true"></i>Print receipt</button>
+            <a asp-action="Create" class="btn btn-light">Send money</a>
         </div>
     </div>
 </div>

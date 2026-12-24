@@ -1,122 +1,85 @@
-﻿@model TransactionListViewModel
+@model TransactionListViewModel
 @{
     ViewData["Title"] = "Transactions";
 }
 
-<div class="container-fluid pt-4 px-4">
-    <div class="bg-light rounded p-4">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
-            <h6 class="mb-0">Transactions</h6>
+<div class="page-header">
+    <h1>Transactions</h1>
 
-            <form method="get" class="d-flex flex-wrap align-items-center gap-2">
-                <label for="type" class="form-label mb-0 text-muted">Type</label>
-                <select id="type" name="type" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
-                    <option value="">All</option>
-                    @foreach (var type in Enum.GetValues<TransactionType>())
-                    {
-                        <option value="@((int)type)" selected="@(Model.Type == type)">@type</option>
-                    }
-                </select>
-
-                <label for="status" class="form-label mb-0 ms-2 text-muted">Status</label>
-                <select id="status" name="status" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
-                    <option value="">All</option>
-                    @foreach (var status in Enum.GetValues<TransactionStatus>())
-                    {
-                        <option value="@((int)status)" selected="@(Model.Status == status)">@status</option>
-                    }
-                </select>
-            </form>
+    <form method="get" class="filters">
+        <div>
+            <label for="type">Type</label>
+            <select id="type" name="type" class="form-select w-auto" data-autosubmit>
+                <option value="">All</option>
+                @foreach (var type in Enum.GetValues<TransactionType>())
+                {
+                    <option value="@((int)type)" selected="@(Model.Type == type)">@type</option>
+                }
+            </select>
         </div>
 
-        @if (Model.Transactions.Items.Count == 0)
-        {
-            <div class="text-muted">No transactions match.</div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table text-start align-middle table-bordered table-hover mb-0">
-                    <thead>
-                        <tr class="text-dark">
-                            <th scope="col">#</th>
-                            <th scope="col">Date</th>
-                            <th scope="col">Type</th>
-                            <th scope="col">From</th>
-                            <th scope="col">To</th>
-                            <th scope="col">Description</th>
-                            <th scope="col" class="text-end">Amount</th>
-                            <th scope="col">Status</th>
+        <div>
+            <label for="status">Status</label>
+            <select id="status" name="status" class="form-select w-auto" data-autosubmit>
+                <option value="">All</option>
+                @foreach (var status in Enum.GetValues<TransactionStatus>())
+                {
+                    <option value="@((int)status)" selected="@(Model.Status == status)">@status</option>
+                }
+            </select>
+        </div>
+    </form>
+</div>
+
+<div class="bank-panel">
+    @if (Model.Transactions.Items.Count == 0)
+    {
+        <div class="empty-state">No transactions match these filters.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle table--stack">
+                <thead>
+                    <tr>
+                        <th scope="col">Reference</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Type</th>
+                        <th scope="col">From</th>
+                        <th scope="col">To</th>
+                        <th scope="col">Description</th>
+                        <th scope="col" class="text-end">Amount</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var transaction in Model.Transactions.Items)
+                    {
+                        <tr>
+                            <td data-label="Reference">@transaction.Id</td>
+                            <td data-label="Date" class="text-nowrap"><time datetime="@transaction.CreatedAt.ToString("o")" data-local>@transaction.CreatedAtDisplay</time></td>
+                            <td data-label="Type">@transaction.Type</td>
+                            <td data-label="From">@transaction.FromLabel</td>
+                            <td data-label="To">@transaction.ToLabel</td>
+                            <td data-label="Description" class="text-break" style="max-width: 17rem">@if (transaction.HasLongDescription)
+                                {
+                                    <details>
+                                        <summary>@transaction.DescriptionPreview</summary>
+                                        @transaction.Description
+                                    </details>
+                                }
+                                else
+                                {
+                                    @transaction.Description
+                                }</td>
+                            <td data-label="Amount" class="text-end text-nowrap">@transaction.Amount.ToString("N2") @transaction.Currency</td>
+                            <td data-label="Status"><partial name="_TransactionStatusBadge" model="transaction.Status" /></td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var transaction in Model.Transactions.Items)
-                        {
-                            <tr>
-                                <td>@transaction.Id</td>
-                                <td class="text-nowrap">@transaction.CreatedAtDisplay</td>
-                                <td>@transaction.Type</td>
-                                <td>@transaction.FromLabel</td>
-                                <td>@transaction.ToLabel</td>
-                                <td class="text-break" style="min-width: 11rem; max-width: 17rem;">
-                                    @if (!string.IsNullOrWhiteSpace(transaction.Description))
-                                    {
-                                        <span>@transaction.DescriptionPreview</span>
-                                        @if (transaction.HasLongDescription)
-                                        {
-                                            <button type="button" class="btn btn-sm btn-outline-primary ms-1 py-0"
-                                                    data-bs-toggle="modal" data-bs-target="#descriptionModal"
-                                                    data-id="@transaction.Id" data-date="@transaction.CreatedAtDisplay"
-                                                    data-description="@transaction.Description">
-                                                <i class="fa fa-eye me-1"></i>Full
-                                            </button>
-                                        }
-                                    }
-                                </td>
-                                <td class="text-end text-nowrap">@transaction.Amount.ToString("N2") @transaction.Currency</td>
-                                <td><partial name="_TransactionStatusBadge" model="transaction.Status" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-
-        <partial name="_Pager" model="Model.Transactions" />
-    </div>
-</div>
-
-<div class="modal fade" id="descriptionModal" tabindex="-1" aria-labelledby="descriptionModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="descriptionModalLabel">Transaction description</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <div class="text-muted small mb-2" id="descriptionModalMeta"></div>
-                <div id="descriptionModalText" style="white-space: pre-wrap; overflow-wrap: anywhere;"></div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Close</button>
-            </div>
+                    }
+                </tbody>
+            </table>
         </div>
-    </div>
+    }
+
+    <partial name="_Pager" model="Model.Transactions" />
 </div>
-
-@section Scripts {
-    <script>
-        (function() {
-            var modal = document.getElementById("descriptionModal");
-            if (!modal) return;
-
-            modal.addEventListener("show.bs.modal", function(event) {
-                var button = event.relatedTarget;
-                if (!button) return;
-
-                document.getElementById("descriptionModalMeta").textContent = "Transaction #" + button.dataset.id + " - " + button.dataset.date;
-                document.getElementById("descriptionModalText").textContent = button.dataset.description;
-            });
-        })();
-    </script>
-}

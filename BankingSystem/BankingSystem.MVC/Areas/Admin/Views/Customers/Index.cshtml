@@ -1,59 +1,43 @@
-﻿@model CustomerListViewModel
+@model CustomerListViewModel
 @{
     ViewData["Title"] = "Customers";
 }
 
-<div class="container-fluid pt-4 px-4">
-    <div class="bg-light rounded p-4">
-        <div class="d-flex align-items-center justify-content-between mb-4">
-            <h6 class="mb-0">Customers</h6>
-            <span class="text-muted">@Model.Customers.TotalCount in total</span>
-        </div>
+<div class="page-header">
+    <h1>Customers</h1>
+</div>
 
-        @if (Model.Customers.Items.Count == 0)
-        {
-            <div class="text-muted">There are no customers.</div>
-        }
-        else
-        {
-            <div class="table-responsive">
-                <table class="table text-start align-middle table-bordered table-hover mb-0">
-                    <thead>
-                        <tr class="text-dark">
-                            <th scope="col">Name</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Phone</th>
-                            <th scope="col">Status</th>
-                            <th scope="col"></th>
+<div class="bank-panel">
+    @if (Model.Customers.Items.Count == 0)
+    {
+        <div class="empty-state">There are no customers.</div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle table--stack">
+                <thead>
+                    <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Phone</th>
+                        <th scope="col">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var customer in Model.Customers.Items)
+                    {
+                        <tr>
+                            <td data-label="Name"><a class="fw-semibold" asp-action="Details" asp-route-id="@customer.Id">@customer.FullName</a></td>
+                            <td data-label="Email" class="text-break">@customer.Email</td>
+                            <td data-label="Phone" class="text-nowrap">@customer.PhoneNumber</td>
+                            <td data-label="Status"><partial name="_CustomerStatusBadge" model="customer.IsDeactivated" /></td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var customer in Model.Customers.Items)
-                        {
-                            <tr>
-                                <td>@customer.FullName</td>
-                                <td>@customer.Email</td>
-                                <td>@customer.PhoneNumber</td>
-                                <td>
-                                    @if (customer.IsDeactivated)
-                                    {
-                                        <span class="badge bg-danger">Deactivated</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-success">Active</span>
-                                    }
-                                </td>
-                                <td class="text-end">
-                                    <a asp-action="Details" asp-route-id="@customer.Id" class="btn btn-sm btn-primary">Manage</a>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
 
-        <partial name="_Pager" model="Model.Customers" />
-    </div>
+    <partial name="_Pager" model="Model.Customers" />
 </div>

@@ -1,13 +1,12 @@
-﻿@using BankingSystem.MVC.Enums
 @model CardStatus
 @{
     var css = Model switch
     {
-        CardStatus.Active => "bg-success",
-        CardStatus.Frozen => "bg-info text-dark",
-        CardStatus.Blocked => "bg-danger",
-        CardStatus.Expired => "bg-warning text-dark",
-        _ => "bg-secondary"
+        CardStatus.Active => "status--ok",
+        CardStatus.Frozen => "status--info",
+        CardStatus.Blocked => "status--bad",
+        CardStatus.Expired => "status--warn",
+        _ => ""
     };
 }
-<span class="badge @css">@Model</span>
+<span class="status @css">@Model</span>
